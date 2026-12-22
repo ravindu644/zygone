@@ -133,8 +133,9 @@ touchpad. The gestures are on [Touch, mouse and keyboard](INPUT.md#the-touchscre
 
 `/data/local/zygone/bin/zygone rotate 90` is the phone held turned left, as Android's landscape; `270` turned
 right, `180` upside down, `0` upright again. Zygone turns the picture itself, and the desktop sees a panel of
-the turned shape: 2141x1080 instead of 1080x2141 on a Galaxy S10 5G. Touch turns with it. Leave the desktop's
-own rotation setting alone; see [Plasma](desktops/plasma/README.md#inside-plasma).
+the turned shape: 2141x1080 instead of 1080x2141 on a Galaxy S10 5G. Touch turns with it. Android's auto-rotate
+is held while a desktop is shown, and given back after. Leave the desktop's own rotation setting alone; see
+[Plasma](desktops/plasma/README.md#inside-plasma).
 
 ## scale
 

@@ -40,7 +40,10 @@ struct clawd {
     uint32_t *pixels;
     bool busy, still; /* still: the splash's still part is in it */
   } buffers[3];
+  uint32_t *mapped; /* all three buffers' pixels, mapped_size bytes */
+  size_t mapped_size;
   int width, height, frames;
+  int next_width, next_height; /* the last configure's */
   long long start_ms, length_ms;
   const char *status;
   bool failed, covered;
@@ -99,6 +102,16 @@ static void buffer_release(void *data, struct wl_buffer *buffer) {
 static const struct wl_buffer_listener buffer_listener = {.release =
                                                               buffer_release};
 
+static void drop_buffers(struct clawd *c) {
+  for (int i = 0; i < 3; i++)
+    if (c->buffers[i].buffer)
+      wl_buffer_destroy(c->buffers[i].buffer);
+  if (c->mapped)
+    munmap(c->mapped, c->mapped_size);
+  memset(c->buffers, 0, sizeof(c->buffers));
+  c->mapped = NULL;
+}
+
 static bool make_buffers(struct clawd *c) {
   const size_t size = (size_t)c->width * (size_t)c->height * 4,
                total = size * 3;
@@ -116,6 +129,8 @@ static bool make_buffers(struct clawd *c) {
     close(fd);
     return false;
   }
+  c->mapped = pixels;
+  c->mapped_size = total;
   struct wl_shm_pool *pool = wl_shm_create_pool(c->shm, fd, (int)total);
   for (int i = 0; i < 3; i++) {
     c->buffers[i].pixels = pixels + (size_t)i * size / 4;
@@ -141,7 +156,8 @@ static void frame_done(void *data, struct wl_callback *callback,
 
 static const struct wl_callback_listener frame_listener = {.done = frame_done};
 
-static void show_frame(struct clawd *c) {
+/* Draws into a free buffer and attaches it, for the next commit. */
+static void put_frame(struct clawd *c) {
   struct frame_buffer *free_buffer = NULL;
   for (int i = 0; i < 3 && !free_buffer; i++)
     if (!c->buffers[i].busy)
@@ -171,6 +187,10 @@ static void show_frame(struct clawd *c) {
     wl_surface_damage_buffer(c->surface, 0, 0, INT32_MAX, INT32_MAX);
     c->frames++;
   }
+}
+
+static void show_frame(struct clawd *c) {
+  put_frame(c);
   wl_callback_add_listener(wl_surface_frame(c->surface), &frame_listener, c);
   wl_surface_commit(c->surface);
 }
@@ -183,9 +203,9 @@ static void toplevel_configure(void *data, struct xdg_toplevel *toplevel,
   c->covered = true;
   wl_array_for_each(state, states) if (*state == XDG_TOPLEVEL_STATE_ACTIVATED)
       c->covered = false;
-  if (!c->buffers[0].buffer && width > 0 && height > 0) {
-    c->width = width;
-    c->height = height;
+  if (width > 0 && height > 0) {
+    c->next_width = width;
+    c->next_height = height;
   }
 }
 
@@ -201,10 +221,24 @@ static void surface_configure(void *data, struct xdg_surface *surface,
                               uint32_t serial) {
   struct clawd *c = data;
   xdg_surface_ack_configure(surface, serial);
-  if (c->buffers[0].buffer)
+  const bool first = !c->buffers[0].buffer;
+  /* A turned or zoomed panel comes as a new size: Clawd fills it. */
+  if (!first && c->next_width == c->width && c->next_height == c->height)
     return;
+  if (c->next_width > 0) {
+    c->width = c->next_width;
+    c->height = c->next_height;
+  }
+  drop_buffers(c);
   if (c->width < 27 || !make_buffers(c)) {
     c->failed = true;
+    return;
+  }
+  if (!first) {
+    /* The old pictures are gone: the new size goes up at once, and the frame
+     * callback that is waiting carries on from there. */
+    put_frame(c);
+    wl_surface_commit(c->surface);
     return;
   }
   c->start_ms = now_ms();

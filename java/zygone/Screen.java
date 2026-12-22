@@ -3,8 +3,12 @@
 package zygone;
 
 import android.content.Context;
+import android.graphics.Matrix;
 import android.graphics.PixelFormat;
+import android.graphics.RectF;
+import android.os.Binder;
 import android.os.IBinder;
+import android.os.Parcel;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.view.Surface;
@@ -16,7 +20,7 @@ import android.view.SurfaceControl;
  * drops the layer when the process ends.
  *
  * usage: Screen LIB LISTEN_FD CONTROL_FD WIDTH HEIGHT HZ WIDTH_MM HEIGHT_MM EMPTY_MS TOP SPEAKER_FD TURN ZOOM
- * SETTINGS_FD CUTOUT
+ * SETTINGS_FD CUTOUT ANDROID_TURN
  *
  * LISTEN_FD -1: no socket here. zygone accepts each client itself and sends it over CONTROL_FD.
  */
@@ -24,6 +28,9 @@ public final class Screen {
     private static SurfaceControl layer;
     private static PowerManager.WakeLock awake;
     private static int backlight = -1; // 0 to 255 while the panel is ours, else -1: Android's UI runs
+    private static int width, height; // the panel's own way up
+    private static int androidTurn; // how far Android has turned the panel clockwise, 0 to 270
+    private static boolean heard; // a turn came from the watcher: newer than what watchRotation() returned
 
     public static void main(String[] args) throws Exception {
         int[] n = new int[args.length];
@@ -31,11 +38,16 @@ public final class Screen {
             n[i] = Integer.parseInt(args[i]);
         System.load(args[0]);
         leaveWithSurfaceFlinger();
+        width = n[3];
+        height = n[4];
+        androidTurn = n[15];
         // No buffer yet and not visible: Android stays on the panel until show().
         layer = new SurfaceControl.Builder().setName("zygone").setBufferSize(n[3], n[4])
                 .setFormat(PixelFormat.RGBA_8888).setOpaque(true).build();
+        watchTurns();
         boolean served = serve(new Surface(layer), n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8], n[9], n[10],
                 n[11], n[12], n[13], n[14]);
+        Power.holdRefreshRate(false);
         System.exit(served ? 0 : 1);
     }
 
@@ -53,10 +65,99 @@ public final class Screen {
             flinger.linkToDeath(() -> {
                 System.err.println("SurfaceFlinger is gone");
                 pin(0); // audioserver's, so it still answers
+                Power.holdRefreshRate(false);
                 Runtime.getRuntime().halt(1);
             }, 0);
         } catch (ReflectiveOperationException | RuntimeException | android.os.RemoteException e) {
             System.err.println("a SurfaceFlinger that dies would keep the touchscreen: " + e);
+        }
+    }
+
+    /**
+     * Android turns the display's coordinates with the phone, and a layer is placed in them: turned back, the
+     * layer covers the panel its own way up, as everything in libzygone.so counts. A tablet Android holds in
+     * landscape was covered two thirds wide, and cut at the bottom.
+     */
+    private static void turnBack(SurfaceControl.Transaction t) throws ReflectiveOperationException {
+        Matrix matrix = new Matrix();
+        matrix.setRotate(-androidTurn);
+        RectF covered = new RectF(0, 0, width, height);
+        matrix.mapRect(covered);
+        matrix.postTranslate(-covered.left, -covered.top);
+        float[] f = new float[9];
+        matrix.getValues(f);
+        // Hidden API, as the hidden setMatrix(SurfaceControl, Matrix, float[]) does it.
+        SurfaceControl.Transaction.class.getMethod("setMatrix", SurfaceControl.class, float.class, float.class,
+                float.class, float.class).invoke(t, layer, f[Matrix.MSCALE_X], f[Matrix.MSKEW_Y], f[Matrix.MSKEW_X],
+                f[Matrix.MSCALE_Y]);
+        SurfaceControl.Transaction.class.getMethod("setPosition", SurfaceControl.class, float.class, float.class)
+                .invoke(t, layer, f[Matrix.MTRANS_X], f[Matrix.MTRANS_Y]);
+    }
+
+    /**
+     * Follows Android turning the panel while its UI runs, the way scrcpy does, through the window manager's
+     * rotation watcher: a Binder of our own stands in for the hidden IRotationWatcher. zygone holds Android's
+     * rotation while the panel is ours, but an app that wants one way up still turns it: the layer is turned
+     * back, and the picture keeps its angle. Without Android's UI, during a takeover, the panel stays as Android
+     * left it.
+     */
+    /**
+     * Up to Android 14, SurfaceFlinger turns the panel back to its own way up when system_server dies
+     * (binderDied(), then onInitializeDisplays() sets ROTATION_0). Android 15 keeps the turn Android left.
+     */
+    private static final boolean RESETS_TURN = android.os.Build.VERSION.SDK_INT < 35;
+
+    private static void watchTurns() {
+        try {
+            IBinder service = (IBinder) Class.forName("android.os.ServiceManager")
+                    .getMethod("checkService", String.class).invoke(null, "window");
+            if (service == null) { // no window manager: a takeover
+                synchronized (Screen.class) {
+                    if (RESETS_TURN)
+                        androidTurn = 0;
+                }
+                return;
+            }
+            if (RESETS_TURN)
+                service.linkToDeath(() -> androidTurned(0), 0);
+            Object manager = Class.forName("android.view.IWindowManager$Stub")
+                    .getMethod("asInterface", IBinder.class).invoke(null, service);
+            Binder watcher = new Binder() {
+                @Override
+                protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) {
+                    if (code != IBinder.FIRST_CALL_TRANSACTION) // onRotationChanged(int)
+                        return false;
+                    data.enforceInterface("android.view.IRotationWatcher");
+                    androidTurned(data.readInt() * 90);
+                    return true;
+                }
+            };
+            Class<?> watcherClass = Class.forName("android.view.IRotationWatcher");
+            Object proxy = Class.forName("android.view.IRotationWatcher$Stub")
+                    .getMethod("asInterface", IBinder.class).invoke(null, watcher);
+            Object now = manager.getClass().getMethod("watchRotation", watcherClass, int.class)
+                    .invoke(manager, proxy, 0);
+            synchronized (Screen.class) {
+                if (!heard)
+                    androidTurn = (Integer) now * 90; // a turn since zygone read it
+            }
+        } catch (ReflectiveOperationException | RuntimeException | android.os.RemoteException e) {
+            System.err.println("Android's turns of the panel are not followed: " + e);
+        }
+    }
+
+    private static synchronized void androidTurned(int degrees) {
+        heard = true;
+        if (degrees == androidTurn)
+            return;
+        androidTurn = degrees;
+        System.err.println("Android turned the panel to " + degrees);
+        try {
+            SurfaceControl.Transaction t = new SurfaceControl.Transaction();
+            turnBack(t);
+            t.apply();
+        } catch (ReflectiveOperationException e) {
+            System.err.println("the layer cannot follow Android's turn: " + e);
         }
     }
 
@@ -74,7 +175,11 @@ public final class Screen {
         // Hidden API: a layer with no parent has to be put on a display's layer stack. 0 is the built-in one.
         SurfaceControl.Transaction.class.getMethod("setLayerStack", SurfaceControl.class, int.class)
                 .invoke(t, layer, 0);
+        synchronized (Screen.class) {
+            turnBack(t);
+        }
         t.setLayer(layer, Integer.MAX_VALUE - 1).setVisibility(layer, true).apply();
+        Power.holdRefreshRate(true);
         if (backlight < 0) {
             stayAwake();
             return;
@@ -86,6 +191,7 @@ public final class Screen {
     /** Called by serve() when Android's UI shows again over a guest that stays: only with Android's UI up. */
     private static void hide() {
         new SurfaceControl.Transaction().setVisibility(layer, false).apply();
+        Power.holdRefreshRate(false);
         if (awake != null && awake.isHeld())
             awake.release(); // Android turns the panel off again as it likes
     }

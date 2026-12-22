@@ -104,6 +104,10 @@ it. Debian 13 has KWin 6.3.6.
 **Plasma's wallpaper stays cut after a turn and a change of scale.** KWin's own screenshot showed the same
 cut, so it is the guest's, not Zygone's.
 
+**Auto-rotate is off after Zygone ended badly.** Zygone holds Android's rotation while a desktop is shown,
+and gives it back after. If the daemon was killed meanwhile, it gives it back when the next desktop is shown,
+or switch auto-rotate on in Android's quick settings.
+
 ## The GPU
 
 **Programs under Plasma get half the frames, or Firefox shows old frames now and then.** Seen on the Galaxy

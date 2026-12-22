@@ -137,6 +137,9 @@ for view in "0 100" "90 100" "180 100" "270 100" "0 150" "90 75"; do
     check "the server ends after it" ended
 done
 TURN_TO=90 server
+check "Clawd fills the panel again when it turns under him" sh -c "timeout 10 '$BIN/clawd' '$T/socket' 2 | grep -q '^${H}x$W, '"
+check "the server ends after it" ended
+TURN_TO=90 server
 check "the panel turns under a window: the new size is told" timeout 30 "$BIN/scaled" "$T/socket" "$T/image" "$T/touch" "$T/device" $W $H turning
 check "the server ends after it" ended
 

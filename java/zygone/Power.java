@@ -38,6 +38,42 @@ final class Power {
         }
     }
 
+    private static final String VRR = "com.oplus.vrr.IOPlusRefreshRate";
+    private static final int SET_EXTERNAL_REFRESH_RATE_STATUS = 1;
+    private static boolean held, noVrr;
+
+    /**
+     * ColorOS lowers the panel's refresh rate when Android sees no touches (its TouchIdle vote, 50 Hz on a
+     * OnePlus Pad), and Zygone holds the touchscreen. Oplus's vrr service switches that vote off, as Anland
+     * does it (OplusRefreshRateLease, commit 796b20a): a setFrameRate() vote does not help there. The switch
+     * is the whole phone's, so it is given back whenever the panel is Android's again. Nothing on other phones.
+     */
+    static synchronized void holdRefreshRate(boolean hold) {
+        if (hold == held || noVrr)
+            return;
+        Parcel data = Parcel.obtain(), reply = Parcel.obtain();
+        try {
+            IBinder vrr = (IBinder) Class.forName("android.os.ServiceManager")
+                    .getMethod("checkService", String.class).invoke(null, "oplus_vrr_service");
+            if (vrr == null) {
+                noVrr = true; // not an Oplus phone, or Android's UI is gone
+                return;
+            }
+            data.writeInterfaceToken(VRR);
+            data.writeInt(hold ? 1 : 0);
+            vrr.transact(SET_EXTERNAL_REFRESH_RATE_STATUS, data, reply, 0);
+            reply.readException();
+            held = hold;
+            System.err.println(hold ? "ColorOS's refresh rate held up" : "ColorOS's refresh rate given back");
+        } catch (Exception e) {
+            // Tried again next time; zygone gives it back after this process in any case.
+            System.err.println("ColorOS's refresh rate " + (hold ? "not held: " : "not given back: ") + e);
+        } finally {
+            data.recycle();
+            reply.recycle();
+        }
+    }
+
     private static IBinder supported() throws Exception {
         IBinder power = (IBinder) Class.forName("android.os.ServiceManager")
                 .getMethod("getService", String.class).invoke(null, NAME + "/default");

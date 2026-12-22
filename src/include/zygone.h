@@ -80,9 +80,18 @@ void owner_release(struct owner *owner);
 /* android/screen.c */
 struct screen_info {
   int width, height, hz, width_mm, height_mm;
-  int top; /* lines that the camera sits in */
+  int top;  /* lines that the camera sits in */
+  int turn; /* how far Android has turned the panel clockwise: 0 to 270, or
+             * -1 when it is not known */
 };
 bool screen_read(struct screen_info *screen);
+int android_turn(void); /* how far Android has turned the panel now, or -1 */
+/* Holds Android's rotation at turn while the guest is shown, and puts its
+ * auto-rotate setting back as it was. Both need Android's UI up: release is
+ * false without it, and release_wait() tries again each second meanwhile. */
+void rotation_hold(int turn);
+bool rotation_release(void);
+void rotation_release_wait(int seconds);
 
 /* android/takeover.c */
 bool takeover_allowed(void); /* false, and says why, when it is not safe */
