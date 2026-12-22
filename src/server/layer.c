@@ -405,17 +405,30 @@ static int requested_at(const AHardwareBuffer_Desc *shape,
   return at;
 }
 
-/* Which of the shell's files is as large as the guest's buffer, or its number
- * of files when none is, with the reason in why. Fills desc and handle. */
-static int pixels_in(AHardwareBuffer *shell, off_t size, int stride,
-                     AHardwareBuffer_Desc *desc, const struct handle **handle,
-                     char *why, size_t room) {
+/* Which of the shell's files matches size (or fits within size while covering
+ * min_bytes when min_bytes > 0), or its number of files when none does, with
+ * the reason in why. Fills desc and handle. */
+static int pixels_in(AHardwareBuffer *shell, off_t size, off_t min_bytes,
+                     int stride, AHardwareBuffer_Desc *desc,
+                     const struct handle **handle, char *why, size_t room) {
   AHardwareBuffer_describe(shell, desc);
   *handle = get_handle(shell);
-  int pixels = 0;
-  while (*handle && pixels < (*handle)->fds &&
-         lseek((*handle)->data[pixels], 0, SEEK_END) != size)
-    pixels++;
+  int pixels = *handle ? (*handle)->fds : 0;
+  if (*handle) {
+    off_t best_size = 0;
+    for (int i = 0; i < (*handle)->fds; i++) {
+      const off_t fsize = lseek((*handle)->data[i], 0, SEEK_END);
+      if (fsize == size) {
+        pixels = i;
+        break;
+      }
+      if (min_bytes > 0 && fsize >= min_bytes && fsize <= size &&
+          fsize > best_size) {
+        pixels = i;
+        best_size = fsize;
+      }
+    }
+  }
   if (!*handle) {
     snprintf(why, room, "gralloc's handle could not be read");
   } else if (desc->stride * 4 != (uint32_t)stride) {
@@ -481,12 +494,13 @@ static void *adopt(struct panel *panel, int fd, bool whole, int width,
   const struct handle *handle = NULL;
   int pixels = 0; /* which of its files has them */
   if (shell) {
-    pixels = pixels_in(shell, size, stride, &desc, &handle, why, sizeof(why));
+    pixels = pixels_in(shell, size, 0, stride, &desc, &handle, why, sizeof(why));
     /* gralloc may pad past the rows it is asked for. Samsung's Exynos gralloc
      * (S10, A13) rounds them to 16 and adds 256 to 768 bytes, and the kernel
      * rounds that to a page. A 720x1600 picture padded that way has 4,612,096
      * bytes, which fit 1601 rows, and 1601 rows make a file of 4,657,152. So
-     * once more at the picture's own height, which makes the guest's size. */
+     * once more at the picture's own height, which makes the guest's size (or
+     * fits within a guest buffer that has extra tail headroom). */
     AHardwareBuffer *again = NULL;
     if (handle && pixels == handle->fds && lines > height) {
       desc.width = (uint32_t)(stride / 4);
@@ -495,8 +509,8 @@ static void *adopt(struct panel *panel, int fd, bool whole, int width,
         AHardwareBuffer_release(shell);
         shell = again;
         why[0] = '\0';
-        pixels =
-            pixels_in(shell, size, stride, &desc, &handle, why, sizeof(why));
+        pixels = pixels_in(shell, size, (off_t)height * stride, stride, &desc,
+                           &handle, why, sizeof(why));
       }
     }
   }
