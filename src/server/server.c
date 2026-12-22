@@ -311,6 +311,7 @@ void server_destroy(struct server *server) {
   if (server->settings)
     wl_event_source_remove(server->settings);
   menu_destroy(server);
+  osk_destroy(server);
   touchpad_destroy(server);
   wl_display_destroy(server->display);
   free(server->blend);

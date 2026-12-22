@@ -131,6 +131,14 @@ struct osk {
     int layer, row, col;       /* where that key was */
     bool shift;                /* Shift went down for it alone */
   } fingers[MAX_FINGERS];
+  struct {
+    uint32_t *pixels;
+    int width, height;
+    int layer;
+    int mods[4];
+    double s;
+  } cache;
+  uint32_t *frame;
 };
 
 struct server {
@@ -482,6 +490,8 @@ bool osk_wants(struct server *server, int finger, double x, double y);
 void osk_lift(struct server *server, int finger);
 /* Every key and modifier it holds goes up, and it is on its letters again. */
 void osk_release(struct server *server);
+/* Before the server goes. */
+void osk_destroy(struct server *server);
 
 /* keyboard.c */
 void keyboard_init(struct server *server);
