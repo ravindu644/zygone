@@ -78,21 +78,12 @@ static int (*from_handle)(const AHardwareBuffer_Desc *desc,
                           const struct handle *handle, int32_t method,
                           AHardwareBuffer **out);
 
-#define OVERLAY_RING 4
-
-struct overlay_layer {
-  ASurfaceControl *control;
-  bool shown;
-  AHardwareBuffer *buffers[OVERLAY_RING];
-  int width, height, stride, next;
-};
-
 /* One panel in this process. */
 static ANativeWindow *window;
 static ASurfaceControl *pixels_layer, *cursor_layer, *menu_layer, *button_layer,
     *keyboard_layer;
-static bool pixels_shown;
-static struct overlay_layer cursor_ol, menu_ol, button_ol, keyboard_ol;
+static bool pixels_shown, cursor_shown, menu_shown, button_shown,
+    keyboard_shown;
 /* The guest's pictures, bottom first, one layer each: made when a stack first
  * needs that many. */
 static ASurfaceControl *picture_layers[MAX_SHOWN];
@@ -1224,95 +1215,70 @@ static bool own_init(struct panel *panel) {
 /* A layer of premultiplied pixels above the picture: Zygone's keyboard, the
  * mouse's cursor above it, and the menu above that. Moving it moves the layer,
  * and nothing is drawn. */
-static void overlay_free(struct overlay_layer *ol) {
-  for (int i = 0; i < OVERLAY_RING; i++) {
-    if (ol->buffers[i]) {
-      AHardwareBuffer_release(ol->buffers[i]);
-      ol->buffers[i] = NULL;
-    }
-  }
-  ol->width = ol->height = ol->stride = ol->next = 0;
-}
-
-static void overlay(struct overlay_layer *ol, int z, struct panel *panel,
-                    const uint32_t *pixels, int width, int height, int x, int y,
-                    double density) {
+static void overlay(ASurfaceControl *layer, bool *shown, int z,
+                    struct panel *panel, const uint32_t *pixels, int width,
+                    int height, int x, int y, double density) {
   const bool visible = width > 0 && height > 0;
-  if (!visible && !ol->shown)
+  AHardwareBuffer *buffer = NULL;
+  if (!visible && !*shown)
     return;
   ASurfaceTransaction *t = ASurfaceTransaction_create();
-  if (!visible) {
-    overlay_free(ol);
-  } else if (pixels) {
-    if (ol->width != width || ol->height != height) {
-      overlay_free(ol);
-      ol->width = width;
-      ol->height = height;
-    }
-    const int idx = ol->next;
-    ol->next = (ol->next + 1) % OVERLAY_RING;
-    if (!ol->buffers[idx]) {
-      AHardwareBuffer_Desc desc = {
-          .width = (uint32_t)width,
-          .height = (uint32_t)height,
-          .layers = 1,
-          .format = AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM,
-          .usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE |
-                   AHARDWAREBUFFER_USAGE_COMPOSER_OVERLAY |
-                   AHARDWAREBUFFER_USAGE_CPU_WRITE_RARELY};
-      if (AHardwareBuffer_allocate(&desc, &ol->buffers[idx]) == 0) {
-        AHardwareBuffer_describe(ol->buffers[idx], &desc);
-        ol->stride = (int)desc.stride;
-      } else {
-        ol->buffers[idx] = NULL;
-      }
-    }
+  if (visible && pixels) {
+    AHardwareBuffer_Desc desc = {
+        .width = (uint32_t)width,
+        .height = (uint32_t)height,
+        .layers = 1,
+        .format = AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM,
+        .usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE |
+                 AHARDWAREBUFFER_USAGE_COMPOSER_OVERLAY |
+                 AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN};
     uint32_t *to = NULL;
-    if (ol->buffers[idx] &&
-        AHardwareBuffer_lock(ol->buffers[idx],
-                             AHARDWAREBUFFER_USAGE_CPU_WRITE_RARELY, -1, NULL,
-                             (void **)&to) == 0) {
-      if (ol->stride == width) {
-        memcpy(to, pixels, (size_t)width * (size_t)height * 4);
-      } else {
-        for (int row = 0; row < height; row++)
-          memcpy(to + (size_t)row * (size_t)ol->stride,
-                 pixels + (size_t)row * (size_t)width, (size_t)width * 4);
-      }
-      AHardwareBuffer_unlock(ol->buffers[idx], NULL);
-      ASurfaceTransaction_setBuffer(t, ol->control, ol->buffers[idx], -1);
+    if (AHardwareBuffer_allocate(&desc, &buffer) == 0 &&
+        AHardwareBuffer_lock(buffer, AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN, -1,
+                             NULL, (void **)&to) == 0) {
+      AHardwareBuffer_describe(buffer, &desc);
+      for (int row = 0; row < height; row++)
+        memcpy(to + (size_t)row * desc.stride,
+               pixels + (size_t)row * (size_t)width, (size_t)width * 4);
+      AHardwareBuffer_unlock(buffer, NULL);
+      ASurfaceTransaction_setBuffer(t, layer, buffer, -1);
     }
   }
   const int w = (int)lround(width / density), h = (int)lround(height / density);
-  if (visible && place(t, ol->control, panel, (struct rect){0, 0, width, height},
+  if (visible && place(t, layer, panel, (struct rect){0, 0, width, height},
                        (struct rect){x, y, x + w, y + h}, z))
-    ASurfaceTransaction_setBufferTransparency(t, ol->control, TRANSLUCENT);
+    ASurfaceTransaction_setBufferTransparency(t, layer, TRANSLUCENT);
   else
-    ASurfaceTransaction_setVisibility(t, ol->control, false);
+    ASurfaceTransaction_setVisibility(t, layer, false);
   ASurfaceTransaction_apply(t);
   ASurfaceTransaction_delete(t);
-  ol->shown = visible;
+  if (buffer)
+    AHardwareBuffer_release(buffer); /* SurfaceFlinger has its own hold */
+  *shown = visible;
 }
 
 static void cursor(struct panel *panel, const uint32_t *pixels, int width,
                    int height, int x, int y) {
-  overlay(&cursor_ol, Z_CURSOR, panel, pixels, width, height, x, y, 1);
+  overlay(cursor_layer, &cursor_shown, Z_CURSOR, panel, pixels, width, height,
+          x, y, 1);
 }
 
 static void menu(struct panel *panel, const uint32_t *pixels, int width,
                  int height, int x, int y, double density) {
-  overlay(&menu_ol, Z_MENU, panel, pixels, width, height, x, y, density);
+  overlay(menu_layer, &menu_shown, Z_MENU, panel, pixels, width, height, x, y,
+          density);
 }
 
 static void button(struct panel *panel, const uint32_t *pixels, int width,
                    int height, int x, int y, double density) {
-  overlay(&button_ol, Z_BUTTON, panel, pixels, width, height, x, y, density);
+  overlay(button_layer, &button_shown, Z_BUTTON, panel, pixels, width, height,
+          x, y, density);
 }
 
 static void keyboard(struct panel *panel, const uint32_t *pixels, int width,
                      int height, int x, int y, double density) {
-  overlay(&keyboard_ol, Z_KEYBOARD, panel, pixels, width, height, x, y,
-          density);
+  overlay(keyboard_layer, &keyboard_shown, Z_KEYBOARD, panel, pixels, width,
+          height, x, y, density);
 }
 
 void layer_view(struct panel *panel, int turn, int zoom) {
@@ -1351,9 +1317,6 @@ void layer_init(struct panel *panel, ANativeWindow *on) {
   button_layer = ASurfaceControl_createFromWindow(window, "zygone button");
   keyboard_layer = ASurfaceControl_createFromWindow(window, "zygone keyboard");
   if (menu_layer && button_layer && keyboard_layer) {
-    menu_ol.control = menu_layer;
-    button_ol.control = button_layer;
-    keyboard_ol.control = keyboard_layer;
     panel->menu = menu;
     panel->button = button;
     panel->keyboard = keyboard;
@@ -1388,7 +1351,6 @@ void layer_init(struct panel *panel, ANativeWindow *on) {
     close(ends[1]);
     return;
   }
-  cursor_ol.control = cursor_layer;
   const AHardwareBuffer_Desc one = {
       .width = 1,
       .height = 1,

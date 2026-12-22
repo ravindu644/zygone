@@ -1076,6 +1076,36 @@ int main(int argc, char **argv) {
       usleep(400000);
       tap(argv[3], 4); /* back to plain touch */
       settle(display);
+
+      /* The strip's left arrow is on every layer: held while ?123 is tapped,
+       * it stays lit. The place looked at is beside its glyph. */
+      double page_x, page_w;
+      osk_slot(&g, OSK_TEN, 6, &x, &w);
+      osk_slot(&g, OSK_BOTTOM, 0, &page_x, &page_w);
+      const int arrow_x = (int)((x + w / 2) * u),
+                arrow_y = height - tall + (int)((g.top[0] + 4) * u),
+                page_y = height - tall + (int)((g.top[4] + g.tall[4] / 2) * u);
+      uint32_t arrow[3];
+      for (int i = 0; i < 3; i++) { /* held, on the other layer, let go */
+        if (i == 0)
+          finger_at(argv[3], 0, arrow_x, arrow_y, true);
+        if (i == 1) {
+          finger_at(argv[3], 1, (int)((page_x + page_w / 2) * u), page_y, true);
+          finger_at(argv[3], 1, -1, 0, true);
+        }
+        if (i == 2)
+          finger_at(argv[3], 0, -1, 0, true);
+        usleep(100000);
+        settle(display);
+        arrow[i] = panel_at(panel_open(argv[2], width, height), width, arrow_x,
+                            arrow_y);
+      }
+      expect("an arrow held across a layer: lit, still lit, and not",
+             arrow[0] == 0xfff2f2f2u && arrow[1] == 0xfff2f2f2u,
+             arrow[2] == 0xff262626u, 1, 1);
+      finger_at(argv[3], 0, (int)((page_x + page_w / 2) * u), page_y, true);
+      finger_at(argv[3], 0, -1, 0, true); /* ABC: letters again */
+      settle(display);
       keys_count = 0;
     }
 
