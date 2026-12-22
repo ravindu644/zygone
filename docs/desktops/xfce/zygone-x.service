@@ -1,0 +1,14 @@
+[Unit]
+Description=X11 on Zygone's screen, through Xwayland
+Conflicts=zygone-plasma.service zygone-plasma-mobile.service
+# Xwayland ends with XFCE's session, so that a log out gives the phone back.
+BindsTo=zygone-xfce.service
+# Skipped, without an error, while Zygone's daemon is not running.
+ConditionPathExists=/run/zygone/wayland-0
+
+[Service]
+Environment=XDG_RUNTIME_DIR=/run/user/0 WAYLAND_DISPLAY=/run/zygone/wayland-0
+ExecStartPre=/bin/mkdir -p -m 700 /run/user/0
+ExecStart=/usr/bin/Xwayland :1 -noreset
+ExecStartPost=/bin/sh -c 'for i in $(seq 100); do [ -S /tmp/.X11-unix/X1 ] && exit 0; sleep 0.1; done; exit 1'
+TimeoutStopSec=3

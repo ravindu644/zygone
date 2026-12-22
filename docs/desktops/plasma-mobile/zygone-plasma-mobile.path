@@ -1,0 +1,11 @@
+[Unit]
+Description=Start zygone-plasma-mobile.service when Zygone's screen comes
+
+[Path]
+# Fires when the socket comes, and when it goes (the service then skips). A logout leaves it alone.
+PathChanged=/run/zygone/wayland-0
+Unit=zygone-plasma-mobile.service
+
+[Install]
+WantedBy=multi-user.target
+Also=zygone-plasma-mobile.service

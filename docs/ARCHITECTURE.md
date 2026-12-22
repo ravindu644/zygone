@@ -1,5 +1,40 @@
 # Architecture
 
+## How it works
+
+Think of how a GSI puts pictures on the screen. One Android system image runs on old phones with a
+framebuffer and on new phones with DRM, because it never opens either. SurfaceFlinger hands its layers to
+the vendor's composer service, and that service owns the display device. Zygone stands where an app would,
+and lets the vendor do the hard part:
+
+1. **Picture.** `zygone` keeps a Wayland socket in `/data/local/zygone/guest`, and a container sees it at
+   `/run/zygone/wayland-0` through a bind mount. Behind it, a small Wayland server runs as Android's system
+   user in `app_process`, and gives each frame to SurfaceFlinger as a layer. The vendor's composer puts it
+   on the panel, as it does an app's.
+2. **Touch and keys.** `zygone` reads the touchscreen and the phone's keys from `/dev/input`, and takes the
+   touchscreen and the volume keys from Android while the guest is shown. The server sends touches to the
+   desktop as Wayland touch, or as a touchpad's pointer. Volume Down held gives everything back.
+3. **Sound.** The guest gets a pipe, `/run/zygone/speaker`. PulseAudio or PipeWire writes into it, and the
+   server plays it through Android's AAudio.
+4. **Takeover.** A takeover stops `zygote`, and with it Android's apps and `system_server`. SurfaceFlinger
+   and the composer keep running, so the panel stays the vendor's to drive.
+
+So the same file runs on every phone it was tried on, these among them ([Devices](DEVICES.md) has the rest):
+
+| Phone | Kernel display driver | Composer service |
+|---|---|---|
+| Galaxy A16 5G, MediaTek | DRM | AIDL composer3 |
+| Galaxy M14, Snapdragon | DRM | not recorded |
+| Galaxy S10, Exynos | framebuffer | HIDL 2.2 |
+| Galaxy A01, 32-bit Android | framebuffer | HIDL 2.1 |
+
+- **"SurfaceFlinger still needs the kernel's display node."** It does, and it has it. Zygone never opens
+  `/dev/dri/card0` or `/dev/graphics/fb0`: SurfaceFlinger and the composer keep them the whole time.
+- **"Taking the display over reboots MediaTek phones."** Zygone does not take the display device over. It
+  stops Android's apps and keeps Android's display stack, and the A16 is a MediaTek Dimensity phone.
+- **"Is it Halium?"** No. Halium loads Android's vendor libraries into a Linux system through libhybris.
+  Zygone loads nothing of Android into the guest: the guest runs stock packages, and Android stays as it is.
+
 ## The path of a picture
 
 ```
@@ -58,9 +93,9 @@ gets the folder with a bind mount. All of it is in `src/session/session.c`, unle
   `app_process`, takes the lock, unpacks the screen process, and forks. The child makes the files and says
   `ok` through a pipe. The parent then exits 0, or 1 with the reason on standard error, and the script writes
   that into the module's description. SurfaceFlinger is not tested here, and `setprop` is never called on this
-  path: Android's UI does not exist yet at post-fs-data, and Magisk, KernelSU and APatch all warn that
+  path: Android's UI does not exist yet at post-fs-data, and KernelSU, Magisk and APatch all warn that
   `setprop` there deadlocks the boot. Droidspaces starts its run-at-boot containers only after
-  `sys.boot_completed` (`service.sh:91-94` of its boot module, at `e7ccc295`), so the files are always there
+  `sys.boot_completed` (`service.sh:91-94` of its boot module, at [`e7ccc295`](https://github.com/ravindu644/Droidspaces-OSS/commit/e7ccc295ac921849a316d877aafc070b511988ff)), so the files are always there
   first.
 - **The folder** is `/data/local/zygone/guest` (`HOST_DIR` in `src/include/guest_files.h`), `0755`, made once
   and never removed by the daemon. In it: `wayland-0` (`0666`), the pipes `speaker` (`0666`) and `control`

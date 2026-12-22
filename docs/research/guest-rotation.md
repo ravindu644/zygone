@@ -2,8 +2,8 @@
 
 Researched on 19 December 2026 on the Galaxy S10 5G, Debian 13's KWin 6.3.6 nested on Zygone.
 The trace is in [guest-rotation/trace-excerpt.txt](guest-rotation/trace-excerpt.txt). Upstream
-clones read for this page are not in the repository: KWin v6.3.6 and master (30b050e), wlroots
-(48ccfd6), Weston (13ee732), Mutter (4187592), Termux:X11, Anland, xserver.
+clones read for this page are not in the repository: KWin v6.3.6 and master ([`30b050e`](https://invent.kde.org/plasma/kwin/-/commit/30b050e9625cbf073f8d97549da6cf32350ed5ac)), wlroots
+([`48ccfd6`](https://gitlab.freedesktop.org/wlroots/wlroots/-/commit/48ccfd64dadac33009601ab8442b99567acb3f8a)), Weston ([`13ee732`](https://gitlab.freedesktop.org/wayland/weston/-/commit/13ee7328333af1300335eaa56946f021325185e3)), Mutter ([`4187592`](https://gitlab.gnome.org/GNOME/mutter/-/commit/41875922dabba1b03afd2edf3a5b5da8ad02ef9a)), Termux:X11, Anland, xserver.
 
 > [!TIP]
 > **Short version.** KDE's own rotation cannot work while KWin 6.3.6 runs nested, whatever the host
@@ -35,7 +35,7 @@ picture before: half the screen old, half stretched.
   out for the turned size. Only the drm backend gives the render target a transform.
 - Touch is `output->geometry().topLeft() + tp->position()`, not turned and not scaled
   (`wayland_backend.cpp`).
-- Fixed upstream in `af3c440f` (21 September 2026), "backends/wayland: turn everything with the
+- Fixed upstream in [`af3c440f`](https://invent.kde.org/plasma/kwin/-/commit/af3c440ff7f0a52d8c690d44426a9653e379752f) (21 September 2026), "backends/wayland: turn everything with the
   display": "rotating a nested output produces garbage... and puts the pointer next to where it is
   drawn". In no release tag when read. Touch is still not turned on master.
 - No protocol lets a host forbid a nested KWin to turn: its output capabilities have no rotation bit,

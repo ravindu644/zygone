@@ -1,0 +1,17 @@
+[Unit]
+Description=Plasma Mobile on Zygone's screen
+Conflicts=zygone-plasma.service zygone-xfce.service zygone-x.service
+After=dbus.service
+# Skipped, without an error, while Zygone's daemon is not running.
+ConditionPathExists=/run/zygone/wayland-0
+
+[Service]
+Environment=HOME=/root XDG_RUNTIME_DIR=/run/user/0 WAYLAND_DISPLAY=/run/zygone/wayland-0
+ExecStartPre=/bin/mkdir -p -m 700 /run/user/0
+ExecStartPre=-/usr/bin/pulseaudio --daemonize=yes --exit-idle-time=-1
+# dbus.service is the system bus. Plasma quits without a session bus, so it gets its own.
+ExecStart=/usr/bin/dbus-run-session /usr/bin/startplasmamobile
+TimeoutStopSec=5
+
+[Install]
+WantedBy=multi-user.target

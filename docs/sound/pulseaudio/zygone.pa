@@ -1,0 +1,4 @@
+.ifexists /run/zygone/speaker
+load-module module-pipe-sink file=/run/zygone/speaker sink_name=phone format=s16le rate=48000 channels=2
+set-default-sink phone
+.endif

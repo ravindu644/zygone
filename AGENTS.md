@@ -131,7 +131,7 @@ Docs state only what is in the code or was seen on a device. A claim without a s
 ## Docs
 
 User pages have one job each and end with a Previous/Next footer. The chain is the order of the README's
-table: [Getting started](docs/INSTALL.md), [Desktops](docs/DESKTOPS.md),
+table: [Getting started](docs/INSTALL.md), [Desktops](docs/DESKTOPS.md), [GPU](docs/GPU.md),
 [Touch, mouse and keyboard](docs/INPUT.md), [Sound](docs/SOUND.md), [Takeover](docs/TAKEOVER.md),
 [Command line reference](docs/USAGE.md), [Troubleshooting](docs/TROUBLESHOOTING.md), [Devices](docs/DEVICES.md),
 [Benchmarks](docs/BENCHMARKS.md).

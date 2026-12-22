@@ -1,139 +1,88 @@
 # Touch, mouse and keyboard
 
-How fingers, a mouse, a keyboard and the phone's own keys reach a desktop. All of it works with and without
-a [takeover](TAKEOVER.md). The commands are in the [command line reference](USAGE.md).
+All of this works with and without a [takeover](TAKEOVER.md). A desktop inside Zygone cannot read a mouse or a
+keyboard itself, it only hears what Zygone tells it, so these settings are Zygone's, not the desktop's.
 
-A desktop that runs inside Zygone cannot read a mouse or a keyboard itself. It only hears what Zygone tells
-it over the Wayland socket, so the settings on this page are Zygone's, not the desktop's.
-
-## Touch
-
-The touchscreen belongs to the desktop for as long as it is shown, and Android gets no touches. A desktop
-made for fingers, such as Plasma Mobile, needs nothing more.
-
-Plain touch has no mouse buttons. A desktop made for a mouse has buttons too small for a finger, and XFCE
-opens no menu for a finger that is held on its desktop. For that there is touchpad mode.
+The touchscreen belongs to the desktop while it is shown, and Android gets no touches. A desktop made for
+fingers, such as Plasma Mobile, needs nothing more. One made for a mouse wants [touchpad
+mode](#the-touchscreen-as-a-touchpad).
 
 ## Zygone's menu
 
-A thin bar sits on the right edge of the screen, at the height of a thumb. Tap it, or swipe in from it, and a
-card opens beside it, like a monitor's own menu, with a tab for each setting:
+A thin bar sits on the screen's right edge. Tap it, or swipe in from it, for a card with a tab per setting:
 
 | Tab | Does |
 |---|---|
-| Rotate | Turns the picture a quarter either way, as [`zygone rotate`](USAGE.md#rotate) does |
-| Zoom | Shows it 25 percent smaller or larger, from 50 to 300, as [`zygone scale`](USAGE.md#scale) does |
-| Touch | Touchscreen or touchpad, below |
+| Rotate | Turns the picture a quarter either way |
+| Zoom | Shows it 25 percent smaller or larger, from 50 to 300 |
+| Touch | Touchscreen or touchpad |
 | Speed | The [mouse's speed](#the-mouses-speed), a quarter slower or faster |
-| More | A list of the smaller settings, below |
+| More | Keyboard, Use the camera area, Brightness, Android |
 
-More has a row for each. Drag the list up for the last one:
+- **Keyboard** shows or hides [Zygone's own keyboard](#zygones-keyboard).
+- **Use the camera area** gives the desktop the strip beside the camera too. Off by default.
+- **Brightness** of the panel, on Android's own scale. During a takeover it lasts until Android comes back.
+- **Android** goes back to Android, as Volume Down held for 5 seconds does.
 
-- **Keyboard** shows [Zygone's own keyboard](#zygones-keyboard) at the bottom of the screen, or hides it.
-- **Use the camera area** lets the desktop have the strip beside the camera too. Off, as at first, the screen
-  begins below the camera, and the strip stays black. Phones without a cutout show the row dimmed.
-- **Brightness** of the phone's screen, 10 percent dimmer or brighter, on the same scale as Android's own
-  slider. With Android's UI on, Android keeps it as its own brightness, so it is still set when you go back.
-  During a takeover it lasts until Android comes back.
-- **Android** and its Return button: back to Android, as Volume Down held for 5 seconds does. See [the
-  phone's own keys](#the-phones-own-keys).
+Tap beside the card to close it. Hold the bar for half a second to drag it along the edge or to the other edge.
+Choices are kept. The bar and card never pass touches to the desktop, so they work even when a desktop has
+turned or scaled itself wrong. A touch that starts in the bar's 6 mm strip is the menu's.
 
-A tap anywhere beside the card closes it. To move the bar, hold a finger still on it for half a second, then drag
-it up or down, or across to the other edge. It stays where it was put the next time, and fades when it has not
-been touched for a few seconds. A finger that rests on the edge and lifts without moving does nothing.
-
-Each choice is kept, as the commands keep theirs. The card turns with the picture and stays open, so the next
-turn is one more tap.
-
-The bar and the card are Zygone's, not the desktop's: a finger on them never reaches the desktop. So they work
-even when a desktop has turned or scaled itself and its own touch no longer lands where it should. A touch that
-starts in the bar's strip, about 6 mm wide, is the menu's: drag a window's scroll bar from below or above it.
+The same settings have commands, and lines a guest can write into Zygone's control pipe: see the
+[command line reference](USAGE.md#from-inside-the-guest).
 
 ## Zygone's keyboard
 
-For a guest with no keyboard of its own, such as a terminal shown alone. Open it from the menu: More, then
-Keyboard. It sits at the bottom of the screen, and the desktop or terminal is made shorter to stay above it, as
-with Android's own keyboard. Close it from the same row, or with the key beside Fn that shows a keyboard.
+For a guest with no keyboard of its own. Menu, More, Keyboard. The desktop is made shorter to stay above it.
 
-- The strip on top is the same on every page: Esc, Tab, Ctrl, Alt, `|`, `-` and the arrows, in vim's h j k l
-  order. Shift and then `-` types `_`.
-- `?123` has the digits and the symbols a shell types most. `1/2` swaps its middle row for the rest, and `ABC`
-  goes back to the letters. Fn has F1 to F12, Super, Insert, Delete, Print Screen, the Menu key, Home, End, Page Up and Page Down.
-- `.` and `/` are on the bottom row of every page.
-- A tap on a page key stays on that page. To type one symbol, hold the page key, tap the symbol with another
-  finger, and let go: it goes back.
-- Shift, Ctrl, Alt and Super stay down for the next key: tap Ctrl, then C, for Ctrl+C. Tap one twice to keep it
-  down, and once more to let it go. Shift kept down is Caps Lock, which changes only the letters, so `-` stays
-  `-`.
-- A held key repeats, as on any keyboard.
+- The top strip is on every page: Esc, Tab, Ctrl, Alt, `|`, `-` and the arrows in vim's h j k l order.
+- `?123` has digits and shell symbols, `1/2` the rest, `ABC` the letters. Fn has F1 to F12, Super, Insert,
+  Delete, Print Screen, the Menu key, Home, End, Page Up and Page Down.
+- Hold a page key and tap a symbol with another finger to type one symbol and come back.
+- Shift, Ctrl, Alt and Super stay down for the next key: Ctrl, then C, is Ctrl+C. Tap twice to lock.
+  Shift locked is Caps Lock, letters only.
 
-Its keys reach the desktop as a keyboard's do, through the US layout, and its labels are US. Each visit starts
-with it hidden.
+Keys go through the US layout. It starts hidden on each visit.
 
 ## The touchscreen as a touchpad
 
-On the phone, as root:
-
-```
-zygone touchpad on     # or off. At once, and from now on
-```
-
-Or tap the screen with three fingers. That goes to plain touch and back for this visit, and it is the way
-when no keyboard is plugged in during a takeover, where there is no Android shell to type in. An on-screen
-keyboard wants plain touch.
-
-From a terminal in the desktop, `echo "touchpad on" > /run/zygone/control` does what `zygone touchpad on`
-does, and `echo "mouse 60" > /run/zygone/control` what `zygone mouse 60` does. See
-[From inside the guest](USAGE.md#from-inside-the-guest).
+Menu, Touch, Touchpad. Or tap with three fingers: that toggles for this visit only. An on-screen keyboard
+wants plain touch.
 
 | Fingers | What they do |
 |---|---|
-| One, moving | the mouse, at the speed below |
+| One, moving | the mouse |
 | One, tap | left click |
 | Two, tap | right click |
-| Two, moving | scroll: what is under them goes with them |
-| A tap, and a touch right after it | holds the left button until it lifts, to drag or select. Lifted at once: a double click |
+| Two, moving | scroll |
+| A tap, and a touch right after it | holds the left button to drag or select. Lifted at once: a double click |
 
-A tap is a touch shorter than 200 ms that slides less than 2 mm. "Right after" is within 300 ms.
+A tap is under 200 ms and 2 mm. "Right after" is within 300 ms.
 
 ## The mouse's speed
 
-A desktop cannot set it: it only hears where the pointer is, and Zygone decides that. On the phone, as root:
-
-```
-zygone mouse 60        # percent, at once, and from now on
-```
-
-The number goes from 10 to 1000 and is 150 until you set it. It is the speed of a plugged-in mouse and of
-one finger in touchpad mode.
-
-`zygone mouse` on a running visit also tells it the kept touchpad setting again, so it can undo a
-three-finger tap.
+Menu, Speed, then − or +: a step slower or faster, from 10 to 1000 percent, 150 by default. It sets a
+plugged-in mouse and one finger in touchpad mode. A desktop's own mouse setting does nothing: it only hears
+where the pointer is.
 
 ## A USB mouse or keyboard
 
-Plug it in, before or while the desktop runs. Zygone takes it for the desktop until the visit ends. The
-keyboard's layout is always US. A desktop can set its own layout on top of that.
+Plug it in, before or while the desktop runs. Zygone takes it until the visit ends. The layout is US; the
+desktop can set its own on top.
 
 ## The phone's own keys
 
 | Key | Android's UI on | During a takeover |
 |---|---|---|
-| Volume Down | the desktop's volume down. Held for 5 seconds: Android's screen shows again, and the desktop waits for [`zygone show`](USAGE.md#show) | the desktop's volume down. Held for 5 seconds: ends the visit, and Android comes back |
+| Volume Down | the desktop's volume down. Held for 5 seconds: Android's screen shows again, and the desktop waits for Zygone's [`show`](USAGE.md#show) command | the desktop's volume down. Held for 5 seconds: ends the visit, and Android comes back |
 | Volume Up | the desktop's volume up | the desktop's volume up |
 | Power | Android's own | turns the screen off and on |
 
-The volume keys are the desktop's while it is shown, so it shows its own volume as it changes. How loud
-that is: see [Sound](SOUND.md#how-loud).
+How loud that is: see [Sound](SOUND.md#how-loud). Back on Android without a takeover, the desktop stays
+connected and waits, drawing nothing, and the container's apps keep running.
 
-Without a takeover, Back to Android in the menu does what holding Volume Down does: Android's screen, its
-touchscreen, its keys and its media volume are Android's again, while the desktop stays connected and waits, drawing nothing.
-Apps in the container go on running. Android may turn its screen off soon after, as it does when an app stops
-keeping it on.
-
-Zygone does not take the touchscreen on a phone without a Volume Down key, because there would be no way to
-get it back.
+Zygone does not take the touchscreen on a phone without a Volume Down key: there would be no way back.
 
 ---
 
-Previous: [Desktops](DESKTOPS.md) | Next: [Sound](SOUND.md)
+Previous: [GPU](GPU.md) | Next: [Sound](SOUND.md)

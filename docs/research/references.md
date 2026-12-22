@@ -19,7 +19,7 @@ Status: ✅ seen in the source or on the phone. ⚠️ reported by a project abo
 | Lenovo tablets on stock Android, Sway at 90 Hz | ⚠️ | the project's README |
 | AndroidSurfaceImgui works on Android 5 to 16 | ⚠️ | its README |
 | Anland `stride = 0` and `EGL_BAD_ALLOC` reports | ⚠️ | Anland issues 126 and 77 |
-| KDE's reasons for removing the backend | ✅ | commit `7e5c1698`, message read |
+| KDE's reasons for removing the backend | ✅ | commit [`7e5c1698`](https://invent.kde.org/plasma/kwin/-/commit/7e5c16989e706af65ffc4635688e9499824077a3), message read |
 | libhybris `composer3` merged 19 January 2026 | ✅ | PR 578 |
 | Nobody has built this exact tool | ❌ | a search cannot prove it. GitHub search was rate limited. |
 
