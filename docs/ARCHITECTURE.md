@@ -119,8 +119,10 @@ gets the folder with a bind mount. All of it is in `src/session/session.c`, unle
   the phone and its chroots share the init's. The first client of a visit fixes the owner (`owner_admit()`).
   A client of the same namespace is handed on, and one of another is closed with the log line `refused pid N:
   its PID namespace A is not the one shown, B`. The daemon's own start screen is let in without fixing an
-  owner. The owner is released when the visit ends. `tests/owner.c` tests these rules with a child in a PID
-  namespace of its own.
+  owner. The owner is released when the visit ends. A kernel built without `CONFIG_PID_NS`, as stock GKI ones
+  are, has no `/proc/PID/ns/pid`: every process counts as one guest there (`one_ns()`), and the log says so. A
+  namespace that is there and cannot be read is refused, with the error in the log. `tests/owner.c` tests these
+  rules with a child in a PID namespace of its own, and with a `/proc` that has none.
 - **The GPU's file** goes only to a pid the gatekeeper let in this visit (`send_gpu()`): a namespace alone is
   not enough, as a chroot's is every app's.
 - **Clients by fd.** The screen process, the system user, has no listening socket on a phone, and could not

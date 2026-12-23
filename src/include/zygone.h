@@ -70,7 +70,12 @@ void container_stop(const char *name);
 struct owner {
   unsigned long long ns; /* 0: nobody owns it */
 };
-/* The inode of that process's PID namespace, 0 if it cannot be read. */
+/* What ns_of() says of every process on a kernel without PID namespaces. No
+ * real one has this inode: the first one's is 0xeffffffc, the rest are above.
+ */
+#define ONE_NS 1ULL
+/* The inode of that process's PID namespace, 0 with errno if it cannot be
+ * read. */
 unsigned long long ns_of(pid_t pid);
 /* May a client of that pid connect? The first one makes its namespace the
  * owner, the same namespace is welcome, any other is refused. ours: a child of

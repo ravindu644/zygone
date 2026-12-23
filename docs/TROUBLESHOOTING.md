@@ -86,6 +86,10 @@ Another guest's desktop has the screen, and one is shown at a time. The phone an
 guest, so Clawd is refused while a container's desktop is shown, and the other way round. Log out of the shown
 desktop, then restart the refused one.
 
+**Nothing is shown, not even Clawd, and the log says `its PID namespace 0 is not the one shown, 0`.** Zygone
+1.4.0 and older refuse every program on a kernel without PID namespaces, such as a stock one with temporary
+root. Update Zygone.
+
 **The desktop is gone after Back to Android.** Without a takeover it only waits: tap [the app](INSTALL.md#the-app)
 or its tile, or run `/data/local/zygone/bin/zygone show`.
 

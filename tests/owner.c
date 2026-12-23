@@ -9,6 +9,8 @@
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/mount.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -53,6 +55,54 @@ static pid_t elsewhere(pid_t *middle) {
   return inside;
 }
 
+static bool put(const char *path, const char *text) {
+  FILE *file = fopen(path, "w");
+  if (!file)
+    return false;
+  const bool written = fputs(text, file) >= 0;
+  return fclose(file) == 0 && written;
+}
+
+/* A kernel without CONFIG_PID_NS has no ns/pid in /proc. A child sees one like
+ * that, made of plain files over its own /proc. */
+static void without_pid_ns(void) {
+  const pid_t child = fork();
+  if (child == 0) {
+    struct owner owner = {0};
+    char users[40], groups[40]; /* or it may not write to its own tmpfs */
+    snprintf(users, sizeof(users), "0 %d 1", (int)getuid());
+    snprintf(groups, sizeof(groups), "0 %d 1", (int)getgid());
+    if (unshare(CLONE_NEWUSER | CLONE_NEWNS) < 0 ||
+        !put("/proc/self/uid_map", users) ||
+        !put("/proc/self/setgroups", "deny") ||
+        !put("/proc/self/gid_map", groups) ||
+        mount("none", "/proc", "tmpfs", 0, NULL) < 0) {
+      printf("no user namespaces here: a kernel without PID ones is skipped\n");
+      fflush(stdout);
+      _exit(0);
+    }
+    expect("the made up /proc is there",
+           !mkdir("/proc/self", 0755) && !mkdir("/proc/self/ns", 0755) &&
+               !mkdir("/proc/7", 0755) && !mkdir("/proc/8", 0755),
+           true);
+    expect("with no namespace to read at all, nobody is let in",
+           owner_admit(&owner, 7, false), false);
+    expect("ns/mnt is made", put("/proc/self/ns/mnt", ""), true);
+    expect("without PID namespaces, the first client is let in",
+           owner_admit(&owner, 7, false), true);
+    expect("and so is any other", owner_admit(&owner, 8, false), true);
+    expect("but not one that is gone", owner_admit(&owner, 9, false), false);
+    expect("ns/pid is made", put("/proc/self/ns/pid", ""), true);
+    owner_release(&owner);
+    expect("with them, one that has none to read is not",
+           owner_admit(&owner, 7, false), false);
+    _exit(failed);
+  }
+  int status = 1;
+  if (child < 0 || waitpid(child, &status, 0) != child || status != 0)
+    failed = 1;
+}
+
 int main(void) {
   struct owner owner = {0};
   const pid_t me = getpid();
@@ -86,5 +136,6 @@ int main(void) {
   }
   if (middle > 0)
     waitpid(middle, NULL, 0);
+  without_pid_ns();
   return failed;
 }

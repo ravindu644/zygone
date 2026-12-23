@@ -406,13 +406,23 @@ static int let_in(struct daemon *d) {
     } else
       printf("%d clients this visit: pid %d gets no GPU file\n", room,
              (int)peer.pid);
-    if (!had && d->owner.ns)
+    if (!had && d->owner.ns == ONE_NS)
+      printf("the screen is pid %d's: this kernel has no PID namespaces, so "
+             "every client counts as the same guest\n",
+             (int)peer.pid);
+    else if (!had && d->owner.ns)
       printf("the screen is the guest's of PID namespace %llu, pid %d's\n",
              d->owner.ns, (int)peer.pid);
     return fd;
   }
-  printf("refused pid %d: its PID namespace %llu is not the one shown, %llu\n",
-         (int)peer.pid, ns_of(peer.pid), d->owner.ns);
+  const unsigned long long ns = ns_of(peer.pid);
+  if (!ns)
+    printf("refused pid %d: its PID namespace cannot be read: %s\n",
+           (int)peer.pid, strerror(errno));
+  else
+    printf("refused pid %d: its PID namespace %llu is not the one shown, "
+           "%llu\n",
+           (int)peer.pid, ns, d->owner.ns);
   close(fd);
   return -1;
 }
