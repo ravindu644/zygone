@@ -78,12 +78,32 @@ static int (*from_handle)(const AHardwareBuffer_Desc *desc,
                           const struct handle *handle, int32_t method,
                           AHardwareBuffer **out);
 
+#define OVERLAY_RING 4
+
+struct overlay_layer {
+  ASurfaceControl *control;
+  bool shown;
+  AHardwareBuffer *buffers[OVERLAY_RING];
+  bool away[OVERLAY_RING];
+  int shown_slot;
+  int width, height, stride, next;
+  uint64_t gen;
+};
+
+struct overlay_tx {
+  struct overlay_layer *ol;
+  int before;
+  uint64_t gen;
+};
+
 /* One panel in this process. */
 static ANativeWindow *window;
 static ASurfaceControl *pixels_layer, *cursor_layer, *menu_layer, *button_layer,
     *keyboard_layer;
-static bool pixels_shown, cursor_shown, menu_shown, button_shown,
-    keyboard_shown;
+static bool pixels_shown;
+static struct overlay_layer cursor_ol, menu_ol, button_ol, keyboard_ol;
+static pthread_mutex_t overlay_mutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t overlay_freed; /* made by layer_init() */
 /* The guest's pictures, bottom first, one layer each: made when a stack first
  * needs that many. */
 static ASurfaceControl *picture_layers[MAX_SHOWN];
@@ -1258,73 +1278,209 @@ static bool own_init(struct panel *panel) {
   return true;
 }
 
+/* Release-fence completion for pooled overlay buffers: a slot is not reused
+ * until Android stops reading it. Runs on an Android Binder thread. */
+static void overlay_done(void *context, ASurfaceTransactionStats *stats) {
+  struct overlay_tx *tx = context;
+  struct overlay_layer *ol = tx->ol;
+  const int before = tx->before;
+  const uint64_t gen = tx->gen;
+  free(tx);
+  wait_fence(
+      ASurfaceTransactionStats_getPreviousReleaseFenceFd(stats, ol->control));
+  if (before < 0)
+    return;
+  pthread_mutex_lock(&overlay_mutex);
+  if (ol->gen == gen) {
+    ol->away[before] = false;
+    pthread_cond_broadcast(&overlay_freed);
+  }
+  pthread_mutex_unlock(&overlay_mutex);
+}
+
+static void overlay_free_locked(struct overlay_layer *ol) {
+  ol->gen++;
+  ol->shown_slot = -1;
+  for (int i = 0; i < OVERLAY_RING; i++) {
+    if (ol->buffers[i]) {
+      AHardwareBuffer_release(ol->buffers[i]);
+      ol->buffers[i] = NULL;
+    }
+    ol->away[i] = false;
+  }
+  ol->width = ol->height = ol->stride = ol->next = 0;
+}
+
+static int overlay_take_slot(struct overlay_layer *ol, int width, int height) {
+  struct timespec until;
+  clock_gettime(CLOCK_MONOTONIC, &until);
+  until.tv_nsec += 200000000L; /* 200 ms safety cap before fallback */
+  if (until.tv_nsec >= 1000000000L) {
+    until.tv_sec++;
+    until.tv_nsec -= 1000000000L;
+  }
+  pthread_mutex_lock(&overlay_mutex);
+  if (ol->width != width || ol->height != height) {
+    overlay_free_locked(ol);
+    ol->width = width;
+    ol->height = height;
+  }
+  int slot = -1;
+  for (;;) {
+    for (int k = 0; k < OVERLAY_RING; k++) {
+      const int idx = (ol->next + k) % OVERLAY_RING;
+      if (!ol->away[idx]) {
+        slot = idx;
+        ol->away[slot] = true;
+        ol->next = (slot + 1) % OVERLAY_RING;
+        break;
+      }
+    }
+    if (slot >= 0 ||
+        pthread_cond_timedwait(&overlay_freed, &overlay_mutex, &until) != 0)
+      break;
+  }
+  pthread_mutex_unlock(&overlay_mutex);
+  return slot;
+}
+
+static bool overlay_write(AHardwareBuffer *buffer, int stride,
+                          const uint32_t *pixels, int width, int height) {
+  uint32_t *to = NULL;
+  if (AHardwareBuffer_lock(buffer, AHARDWAREBUFFER_USAGE_CPU_WRITE_RARELY, -1,
+                           NULL, (void **)&to) != 0)
+    return false;
+  if (stride == width) {
+    memcpy(to, pixels, (size_t)width * (size_t)height * 4);
+  } else {
+    for (int row = 0; row < height; row++)
+      memcpy(to + (size_t)row * (size_t)stride,
+             pixels + (size_t)row * (size_t)width, (size_t)width * 4);
+  }
+  AHardwareBuffer_unlock(buffer, NULL);
+  return true;
+}
+
+static void overlay_attach(ASurfaceTransaction *t, struct overlay_layer *ol,
+                           AHardwareBuffer *buffer, int slot) {
+  struct overlay_tx *tx = malloc(sizeof(*tx));
+  pthread_mutex_lock(&overlay_mutex);
+  const int before = ol->shown_slot;
+  ol->shown_slot = slot;
+  const uint64_t gen = ol->gen;
+  pthread_mutex_unlock(&overlay_mutex);
+  ASurfaceTransaction_setBuffer(t, ol->control, buffer, -1);
+  if (tx) {
+    *tx = (struct overlay_tx){ol, before, gen};
+    ASurfaceTransaction_setOnComplete(t, tx, overlay_done);
+  }
+}
+
 /* A layer of premultiplied pixels above the picture: Zygone's keyboard, the
  * mouse's cursor above it, and the menu above that. Moving it moves the layer,
  * and nothing is drawn. */
-static void overlay(ASurfaceControl *layer, bool *shown, int z,
-                    struct panel *panel, const uint32_t *pixels, int width,
-                    int height, int x, int y, double density) {
+static void overlay(struct overlay_layer *ol, int z, struct panel *panel,
+                    const uint32_t *pixels, int width, int height, int x, int y,
+                    double density) {
   const bool visible = width > 0 && height > 0;
-  AHardwareBuffer *buffer = NULL;
-  if (!visible && !*shown)
+  AHardwareBuffer *fallback = NULL;
+  if (!visible && !ol->shown)
     return;
   ASurfaceTransaction *t = ASurfaceTransaction_create();
-  if (visible && pixels) {
-    AHardwareBuffer_Desc desc = {
-        .width = (uint32_t)width,
-        .height = (uint32_t)height,
-        .layers = 1,
-        .format = AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM,
-        .usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE |
-                 AHARDWAREBUFFER_USAGE_COMPOSER_OVERLAY |
-                 AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN};
-    uint32_t *to = NULL;
-    if (AHardwareBuffer_allocate(&desc, &buffer) == 0 &&
-        AHardwareBuffer_lock(buffer, AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN, -1,
-                             NULL, (void **)&to) == 0) {
-      AHardwareBuffer_describe(buffer, &desc);
-      for (int row = 0; row < height; row++)
-        memcpy(to + (size_t)row * desc.stride,
-               pixels + (size_t)row * (size_t)width, (size_t)width * 4);
-      AHardwareBuffer_unlock(buffer, NULL);
-      ASurfaceTransaction_setBuffer(t, layer, buffer, -1);
+  if (!visible) {
+    pthread_mutex_lock(&overlay_mutex);
+    const int before = ol->shown_slot;
+    const uint64_t gen = ol->gen;
+    overlay_free_locked(ol);
+    pthread_mutex_unlock(&overlay_mutex);
+    if (blank) {
+      ASurfaceTransaction_setBuffer(t, ol->control, blank, -1);
+      struct overlay_tx *tx = malloc(sizeof(*tx));
+      if (tx) {
+        *tx = (struct overlay_tx){ol, before, gen};
+        ASurfaceTransaction_setOnComplete(t, tx, overlay_done);
+      }
+    }
+  } else if (pixels) {
+    const int slot = overlay_take_slot(ol, width, height);
+    bool posted = false;
+    if (slot >= 0) {
+      if (!ol->buffers[slot]) {
+        AHardwareBuffer_Desc desc = {
+            .width = (uint32_t)width,
+            .height = (uint32_t)height,
+            .layers = 1,
+            .format = AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM,
+            .usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE |
+                     AHARDWAREBUFFER_USAGE_COMPOSER_OVERLAY |
+                     AHARDWAREBUFFER_USAGE_CPU_WRITE_RARELY};
+        if (AHardwareBuffer_allocate(&desc, &ol->buffers[slot]) == 0) {
+          AHardwareBuffer_describe(ol->buffers[slot], &desc);
+          ol->stride = (int)desc.stride;
+        } else {
+          ol->buffers[slot] = NULL;
+        }
+      }
+      if (ol->buffers[slot] &&
+          overlay_write(ol->buffers[slot], ol->stride, pixels, width, height)) {
+        overlay_attach(t, ol, ol->buffers[slot], slot);
+        posted = true;
+      } else {
+        pthread_mutex_lock(&overlay_mutex);
+        ol->away[slot] = false;
+        pthread_cond_broadcast(&overlay_freed);
+        pthread_mutex_unlock(&overlay_mutex);
+      }
+    }
+    if (!posted) {
+      AHardwareBuffer_Desc desc = {
+          .width = (uint32_t)width,
+          .height = (uint32_t)height,
+          .layers = 1,
+          .format = AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM,
+          .usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE |
+                   AHARDWAREBUFFER_USAGE_COMPOSER_OVERLAY |
+                   AHARDWAREBUFFER_USAGE_CPU_WRITE_RARELY};
+      if (AHardwareBuffer_allocate(&desc, &fallback) == 0) {
+        AHardwareBuffer_describe(fallback, &desc);
+        if (overlay_write(fallback, (int)desc.stride, pixels, width, height))
+          overlay_attach(t, ol, fallback, -1);
+      }
     }
   }
   const int w = (int)lround(width / density), h = (int)lround(height / density);
-  if (visible && place(t, layer, panel, (struct rect){0, 0, width, height},
-                       (struct rect){x, y, x + w, y + h}, z))
-    ASurfaceTransaction_setBufferTransparency(t, layer, TRANSLUCENT);
+  if (visible &&
+      place(t, ol->control, panel, (struct rect){0, 0, width, height},
+            (struct rect){x, y, x + w, y + h}, z))
+    ASurfaceTransaction_setBufferTransparency(t, ol->control, TRANSLUCENT);
   else
-    ASurfaceTransaction_setVisibility(t, layer, false);
+    ASurfaceTransaction_setVisibility(t, ol->control, false);
   ASurfaceTransaction_apply(t);
   ASurfaceTransaction_delete(t);
-  if (buffer)
-    AHardwareBuffer_release(buffer); /* SurfaceFlinger has its own hold */
-  *shown = visible;
+  if (fallback)
+    AHardwareBuffer_release(fallback);
+  ol->shown = visible;
 }
 
 static void cursor(struct panel *panel, const uint32_t *pixels, int width,
                    int height, int x, int y, double density) {
-  overlay(cursor_layer, &cursor_shown, Z_CURSOR, panel, pixels, width, height,
-          x, y, density);
+  overlay(&cursor_ol, Z_CURSOR, panel, pixels, width, height, x, y, density);
 }
 
 static void menu(struct panel *panel, const uint32_t *pixels, int width,
                  int height, int x, int y, double density) {
-  overlay(menu_layer, &menu_shown, Z_MENU, panel, pixels, width, height, x, y,
-          density);
+  overlay(&menu_ol, Z_MENU, panel, pixels, width, height, x, y, density);
 }
 
 static void button(struct panel *panel, const uint32_t *pixels, int width,
                    int height, int x, int y, double density) {
-  overlay(button_layer, &button_shown, Z_BUTTON, panel, pixels, width, height,
-          x, y, density);
+  overlay(&button_ol, Z_BUTTON, panel, pixels, width, height, x, y, density);
 }
 
 static void keyboard(struct panel *panel, const uint32_t *pixels, int width,
                      int height, int x, int y, double density) {
-  overlay(keyboard_layer, &keyboard_shown, Z_KEYBOARD, panel, pixels, width,
-          height, x, y, density);
+  overlay(&keyboard_ol, Z_KEYBOARD, panel, pixels, width, height, x, y,
+          density);
 }
 
 /* Our own pictures again, at the panel's size now. Android holds the ones it
@@ -1381,6 +1537,7 @@ void layer_init(struct panel *panel, ANativeWindow *on) {
   pthread_condattr_init(&clock);
   pthread_condattr_setclock(&clock, CLOCK_MONOTONIC);
   pthread_cond_init(&ring_freed, &clock);
+  pthread_cond_init(&overlay_freed, &clock);
   pthread_condattr_destroy(&clock);
   pixels_layer = ASurfaceControl_createFromWindow(window, "zygone pixels");
   void *android = dlopen("libandroid.so", RTLD_NOW);
@@ -1402,6 +1559,11 @@ void layer_init(struct panel *panel, ANativeWindow *on) {
   button_layer = ASurfaceControl_createFromWindow(window, "zygone button");
   keyboard_layer = ASurfaceControl_createFromWindow(window, "zygone keyboard");
   if (menu_layer && button_layer && keyboard_layer) {
+    menu_ol = (struct overlay_layer){.control = menu_layer, .shown_slot = -1};
+    button_ol =
+        (struct overlay_layer){.control = button_layer, .shown_slot = -1};
+    keyboard_ol =
+        (struct overlay_layer){.control = keyboard_layer, .shown_slot = -1};
     panel->menu = menu;
     panel->button = button;
     panel->keyboard = keyboard;
@@ -1436,6 +1598,7 @@ void layer_init(struct panel *panel, ANativeWindow *on) {
     close(ends[1]);
     return;
   }
+  cursor_ol = (struct overlay_layer){.control = cursor_layer, .shown_slot = -1};
   const AHardwareBuffer_Desc one = {
       .width = 1,
       .height = 1,
