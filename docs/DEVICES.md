@@ -22,7 +22,7 @@ person, "pixels" means a checked screenshot. The guest settings behind these run
 | Hyprland 0.57.2 on Arch Linux, Android's UI on | | | on Mali through PanVK and Zink, the wheel too: pixels. It asks for no touch, so fingers need [touchpad mode](INPUT.md#the-touchscreen-as-a-touchpad) | | |
 | Sound during a takeover, from PulseAudio | heard | | heard | heard | |
 | A container that boots after Android is gone: XFCE, NetworkManager joins Wi-Fi, Docker starts | pixels, used by hand | | pixels, used by hand | | |
-| OpenGL in XFCE through VirGL | pixels, `virgl (Mali-G57 MC2)` | | | | |
+| OpenGL through [VirGL](gpu/virgl/README.md), Zygone's own server: XFCE, Wayland programs, a takeover | pixels, `virgl (Mali-G57 MC2)` | | | | |
 | glxgears on stock Xwayland, Mesa on the CPU, unprivileged Ubuntu 24.04 container | | pixels, about 305 fps | | | |
 | A GPU desktop's picture | as Android layers, see [A picture in layers](#a-picture-in-layers) | | drawn by its Mali when stacked, else copied by the CPU | shown without a copy | copied: its mapper refused the guest's memory (`validateBufferSize(...) failed: 3`) |
 | Android 16's SurfaceFlinger with a GPU desktop shown | | | | | rebooted the phone on 1.1.2 or 1.1.3, see `findings.md`; no reboot on 1.1.5, reported by its owner |
@@ -144,11 +144,19 @@ no GPU device inside, XFCE on stock Xwayland, `glmark2 -s 900x900`:
 
 | Scene | VirGL, on the phone's Mali | llvmpipe, on the CPU |
 |---|---|---|
-| build | 86 fps | 94 fps |
-| refract | 44 fps | 8 fps |
-| terrain | 21 fps | 3 fps |
+| build | 96 fps | 94 fps |
+| refract | 49 fps | 8 fps |
+| terrain | 25 fps | 3 fps |
 
-VirGL's server ran on the Android side and Droidspaces put its socket into the container.
+VirGL was Zygone's own server, on 25 December with Android's UI on. The CPU's numbers are from an earlier day.
+
+The same phone, `es2gears_wayland` straight on Zygone's socket at 1080x2340, with the panel recorded meanwhile: one ran at 48
+to 50 fps, two at 35 to 38 each, and 18 at once at 5 to 6 each, of which 16 had a server at a time. On llvmpipe one ran
+at 68 to 90. With Android's UI gone, in a takeover, one ran at 53. Two in windows under KWin ran at 81 and 87, their
+colours checked by pixels. Alpine 3.23's stock Mesa 25.2.7, in a container without a GPU device, drew too.
+
+On Android's ANGLE in place of the Mali's OpenGL ES driver, `glmark2-es2-wayland -s 900x900`: `refract` 37 fps against 43,
+`build` 95 against 101, `terrain` 29 against 21.
 
 ## Long runs, hiding, curved glass
 

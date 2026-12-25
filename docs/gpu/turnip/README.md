@@ -7,7 +7,7 @@ Adreno 610.
 
 Follow [Droidspaces' Turnip steps](https://github.com/ravindu644/Droidspaces-OSS/blob/main/Documentation/Graphics-and-Audio.md#turnip):
 [GPU Access](https://github.com/ravindu644/Droidspaces-OSS/blob/main/Documentation/Features.md#gpu-access) on,
-Configure VirGL 3D Acceleration off, Configure Termux:X11 off. The tested build is
+Configure Termux:X11 off. The tested build is
 [mesa-for-android-container](https://github.com/lfdevs/mesa-for-android-container) release
 `mesa-27.0.0-devel-20261129-r1`, `debian_trixie_arm64`. A user other than root needs the `droidspaces-gpu`
 group.
