@@ -439,6 +439,43 @@ static bool virgl_again(void) {
   return served(after, 10000) && kill(daemon, 0) == 0;
 }
 
+/* It answers one client at a time, and ends as soon as the daemon lets go. */
+static void answers(void) {
+  struct pollfd fds[] = {{.fd = 4, .events = POLLIN},
+                         {.fd = -1, .events = POLLIN}};
+  char byte;
+  while (poll(fds, 2, -1) > 0) {
+    if (fds[0].revents && (fds[1].fd = receive_fd(4)) < 0)
+      return;
+    if (!fds[0].revents && recv(fds[1].fd, &byte, 1, 0) == 1)
+      send(fds[1].fd, &byte, 1, MSG_NOSIGNAL);
+    else if (!fds[0].revents)
+      fds[1].fd = -1;
+  }
+}
+
+/* `eglinfo`, and a program right after it. The daemon has not looked since the
+ * first one left, so the second one's connection is what wakes it. */
+static bool next_client(void) {
+  static const char booted[] = "#!/bin/sh\necho 1\n";
+  struct daemon d = {.splash = -1, .init = -1, .signal_fd = -1};
+  play_screen = answers;
+  if (!write_file("./getprop", booted, sizeof(booted) - 1, 0755) ||
+      setenv("PATH", ".:/usr/bin:/bin", 1) < 0 || !make_files(&d.guest))
+    return false;
+  if (fork() == 0)
+    _exit(serve(&d));
+  const pid_t first = fork();
+  if (first == 0)
+    _exit(!served(connected(), 10000));
+  int status;
+  if (waitpid(first, &status, 0) != first || status != 0)
+    return false;
+  const int next = connected();
+  struct pollfd end = {.fd = next, .events = POLLIN};
+  return served(next, 10000) && poll(&end, 1, 1000) == 0;
+}
+
 static const struct {
   const char *name;
   bool (*passes)(void);
@@ -448,6 +485,8 @@ static const struct {
     {"a child that the kernel holds does not hold the daemon", unkillable},
     {"a client that ends while it is let in does not keep the screen",
      dead_owner},
+    {"a client right after one that left without a window is served",
+     next_client},
     {"a refused guest does not fill the phone with the log", log_flood},
     {"a setting from the menu brings back no other", one_setting},
     {"nobody has the panel right after Volume Down", rests},

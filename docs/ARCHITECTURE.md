@@ -196,7 +196,9 @@ may take the terminal with it.
 4. The visit ends when no window has been there for 2 seconds (10 during a takeover, `EMPTY_MS` and
    `EMPTY_BOOTED_MS`), when its clients leave before a window, on `stop`, and in a takeover on Back to Android or
    Volume Down held. The touchscreen and the UI go back first.
-   Then `zygone` waits again. Without a takeover those two hide instead: `CONTROL_HIDE` makes the screen
+   Then `zygone` waits again. The daemon sees that the clients left only when something wakes it, up to 2 seconds
+   later. That may be the next client, which then stays in the socket's queue and gets a visit of its own.
+   Without a takeover Back to Android and Volume Down hide instead: `CONTROL_HIDE` makes the screen
    process hide its layer, give up the touchscreen and the devices, and ask for no frames, while `zygone` lets
    go of its grab; the guest stays connected. `zygone show` sends `SIGUSR2`, and the visit goes on with a new
    grab and `CONTROL_SHOW`.

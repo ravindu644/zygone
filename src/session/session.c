@@ -696,7 +696,9 @@ static enum end visit(struct daemon *d, int first) {
         done = true;
       }
     }
-    if (fds[3].revents) { /* another client: let in, or not */
+    /* Another client: let in, or not. Not into a visit that ends, whose screen
+     * process would take it along: it waits in the queue for the next one. */
+    if (fds[3].revents && !done) {
       const int client = let_in(d);
       if (client >= 0)
         hand_over(pair[0], client);
