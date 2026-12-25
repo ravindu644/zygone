@@ -1,0 +1,44 @@
+name: Mirror the submodules
+
+# Copies the libraries in external/ to repositories of our own every day, so
+# Zygone still builds when one of them is gone or its host is down. Only the
+# default branch and the tags, never by force and never deleting: a history
+# that was rewritten or emptied upstream fails here, and our copy stays.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  mirror:
+    name: ${{ matrix.repo }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { repo: wayland, key: MIRROR_WAYLAND, url: "https://gitlab.freedesktop.org/wayland/wayland.git" }
+          - { repo: wayland-protocols, key: MIRROR_WAYLAND_PROTOCOLS, url: "https://gitlab.freedesktop.org/wayland/wayland-protocols.git" }
+          - { repo: virglrenderer, key: MIRROR_VIRGLRENDERER, url: "https://gitlab.freedesktop.org/virgl/virglrenderer.git" }
+          - { repo: libffi, key: MIRROR_LIBFFI, url: "https://github.com/libffi/libffi.git" }
+          - { repo: libepoxy, key: MIRROR_LIBEPOXY, url: "https://github.com/anholt/libepoxy.git" }
+    steps:
+    # Each key is a deploy key that can write to that one repository. The
+    # workflow's own token cannot write to another one.
+    - name: Copy it
+      env:
+        KEY: ${{ secrets[matrix.key] }}
+        FROM: ${{ matrix.url }}
+        TO: git@github.com:Droidspaces/${{ matrix.repo }}.git
+      run: |
+        [ -n "$KEY" ] || { echo "The secret ${{ matrix.key }} is not set"; exit 1; }
+        cd "$RUNNER_TEMP"
+        (umask 077; printf '%s\n' "$KEY" > key)
+        # GitHub's own, from https://api.github.com/meta
+        echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > hosts
+        export GIT_SSH_COMMAND="ssh -i $PWD/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$PWD/hosts"
+        git clone --quiet --bare "$FROM" copy.git
+        cd copy.git
+        git push "$TO" HEAD 'refs/tags/*:refs/tags/*'
