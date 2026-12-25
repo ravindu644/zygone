@@ -2,8 +2,8 @@
 
 Speaker only, no microphone. Works with and without a [takeover](TAKEOVER.md).
 
-`/run/zygone/speaker` in the guest is a pipe, in the folder the container gets with its
-[bind mount](DESKTOPS.md#give-the-container-the-screen). What is written into it comes out of the phone:
+`/run/zygone/speaker` in the guest is a pipe, there once the container
+[has the screen](DESKTOPS.md#give-the-container-the-screen). What is written into it comes out of the phone:
 48000 Hz, stereo, signed 16 bit, little endian. Any guest with the folder may play, also while another one's
 desktop is shown.
 

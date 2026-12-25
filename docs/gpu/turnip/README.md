@@ -5,12 +5,16 @@ Adreno 610.
 
 ## Install the Mesa
 
-Follow [Droidspaces' Turnip steps](https://github.com/ravindu644/Droidspaces-OSS/blob/main/Documentation/Graphics-and-Audio.md#turnip):
-[GPU Access](https://github.com/ravindu644/Droidspaces-OSS/blob/main/Documentation/Features.md#gpu-access) on,
-Configure Termux:X11 off. The tested build is
-[mesa-for-android-container](https://github.com/lfdevs/mesa-for-android-container) release
-`mesa-27.0.0-devel-20261129-r1`, `debian_trixie_arm64`. A user other than root needs the `droidspaces-gpu`
-group.
+1. **Give the container the GPU.** In its configuration in the Droidspaces app, turn on
+   [GPU Access](https://github.com/ravindu644/Droidspaces-OSS/blob/main/Documentation/Features.md#gpu-access)
+   and restart it. `ls /dev/kgsl-3d0` in the container then finds the GPU.
+2. **Install the Mesa.** In the container, as root, follow
+   [mesa-for-android-container](https://github.com/lfdevs/mesa-for-android-container#installation) with its latest
+   release for your distribution. The release that ran here is in
+   [Devices](../../DEVICES.md#the-guests-mesa-settings-measured).
+3. **Give the desktop its variables,** with the drop-in for your desktop below.
+
+[A desktop that is not root](../../DESKTOPS.md#a-desktop-that-is-not-root) needs one more group for its user.
 
 ## Plasma and Plasma Mobile
 
@@ -57,9 +61,9 @@ Arch, lfdevs' Turnip `1:27.0.0-94` does not load: it needs `libdisplay-info.so.3
 
 ## XFCE and other X11 programs
 
-That Mesa marks its pictures for Termux:X11 only. Xwayland refuses them, and an X11 OpenGL program on the kgsl
-driver dies with `X error: 11` ([#142](https://github.com/lfdevs/mesa-for-android-container/issues/142)).
-Until a fixed build is out:
+That Mesa marks its pictures for [Termux:X11](https://github.com/termux/termux-x11) only. Xwayland refuses
+them, and an X11 OpenGL program on the kgsl driver dies with `X error: 11`
+([#142](https://github.com/lfdevs/mesa-for-android-container/issues/142)). Until a fixed build is out:
 
 - **XFCE:** give the kgsl driver to Xwayland, not to XFCE, with [turnip-x.conf](turnip-x.conf). XFCE's
   programs then run on Zink over Turnip. As root:

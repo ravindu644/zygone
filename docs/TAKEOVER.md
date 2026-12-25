@@ -53,7 +53,8 @@ dies, `zygone` brings Android back itself.
   Trust it: its root can change the phone's whole network. Without host networking `zygone` warns that
   nothing joins a network while Android is gone.
 - **[A desktop that starts at boot](DESKTOPS.md#pick-a-desktop),** once `/run/zygone/wayland-0` is there. The
-  takeover adds the bind mount to the container's settings itself if it is missing.
+  takeover gives the container [the screen](DESKTOPS.md#give-the-container-the-screen) itself, with a bind mount, if
+  it does not have it.
 - **Network programs that stay off while Android is up,** or NetworkManager and Android fight over the Wi-Fi.
   This check tells them apart. As root in the container, put it at
   `/etc/systemd/system/NetworkManager.service.d/zygone.conf`, then run `systemctl daemon-reload`:

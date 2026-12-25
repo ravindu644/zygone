@@ -1,0 +1,17 @@
+#!/bin/sh
+# Runs its arguments as the desktop's user: DESKTOP_USER, which Droidspaces writes into /run/droidspaces.env
+# from the container's Environment Variables. Without one that is root, as the units are, and nothing changes.
+user=$([ -r /run/droidspaces.env ] && . /run/droidspaces.env; printf %s "$DESKTOP_USER")
+case $user in '' | root) exec "$@" ;; esac
+
+# Before anything is made for a name that is a typo. The desktop then does not start, and the journal says why.
+uid=$(id -u "$user" 2>/dev/null) || {
+  echo "zygone-user: DESKTOP_USER names no user of this container: $user" >&2
+  exit 1
+}
+# A login would make this folder, and there is none here. Root's is made by the units.
+export XDG_RUNTIME_DIR=/run/user/$uid HOME="$(getent passwd "$user" | cut -d: -f6)" USER="$user" LOGNAME="$user"
+mkdir -p -m 700 "$XDG_RUNTIME_DIR" && chown "$user" "$XDG_RUNTIME_DIR" || exit 1
+# The rest of the environment stays: the display, and what a GPU drop-in set. Not runuser, which stays as the
+# parent and takes 2 seconds to pass a stop on.
+exec setpriv --reuid "$uid" --regid "$(id -g "$user")" --init-groups "$@"

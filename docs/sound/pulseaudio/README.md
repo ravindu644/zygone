@@ -8,12 +8,20 @@ for root, so the [desktops' units](../../DESKTOPS.md#pick-a-desktop) already sta
 
 In the container, as root:
 
-```
-apt install pulseaudio pulseaudio-utils curl
-curl -fL --create-dirs -o /etc/pulse/default.pa.d/zygone.pa https://raw.githubusercontent.com/ravindu644/zygone/main/docs/sound/pulseaudio/zygone.pa
-```
+1. **Install the packages.** This is for Debian 13. On another distribution, install the same programs with its
+   own package manager.
 
-Then restart the desktop's service, such as `systemctl restart zygone-plasma`, or the container.
+   ```
+   apt install pulseaudio pulseaudio-utils curl
+   ```
+
+2. **Add the file.**
+
+   ```
+   curl -fL --create-dirs -o /etc/pulse/default.pa.d/zygone.pa https://raw.githubusercontent.com/ravindu644/zygone/main/docs/sound/pulseaudio/zygone.pa
+   ```
+
+3. **Restart the desktop's service,** such as `systemctl restart zygone-plasma`, or the container.
 
 ## Test
 

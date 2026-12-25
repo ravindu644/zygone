@@ -4,19 +4,28 @@ Conflicts=zygone-plasma.service zygone-xfce.service zygone-x.service
 After=dbus.service
 # Skipped, without an error, while Zygone's daemon is not running.
 ConditionPathExists=/run/zygone/wayland-0
+# A desktop that crashes at every start is given up after 5 starts in a minute. systemd's own 10 seconds are
+# too few for one that takes 3 to crash.
+StartLimitIntervalSec=60
 
 [Service]
 Environment=HOME=/root XDG_RUNTIME_DIR=/run/user/0 WAYLAND_DISPLAY=/run/zygone/wayland-0
 ExecStartPre=/bin/mkdir -p -m 700 /run/user/0
 ExecStartPre=/bin/touch /run/zygone-started
-ExecStartPre=-/usr/bin/pulseaudio --daemonize=yes --exit-idle-time=-1
+# zygone-user runs a command as DESKTOP_USER, if Droidspaces' Environment Variables name one. Else as root.
+ExecStartPre=-/usr/local/bin/zygone-user /usr/bin/pulseaudio --daemonize=yes --exit-idle-time=-1
 # dbus.service is the system bus. Plasma quits without a session bus, so it gets its own.
-ExecStart=/usr/bin/dbus-run-session /usr/bin/startplasmamobile
+ExecStart=/usr/local/bin/zygone-user /usr/bin/dbus-run-session /usr/bin/startplasmamobile
 # A path unit is blind until its service has ended, and after a quick `zygone stop; zygone daemon` the new socket is
 # there before that. So a socket that is newer than this desktop starts it again. After a log out it is the older one.
 # job-mode: a `systemctl stop` that is under way wins.
 ExecStopPost=-/bin/sh -c '[ /run/zygone/wayland-0 -nt /run/zygone-started ] && systemctl --no-block --job-mode=fail start zygone-plasma-mobile.service'
 TimeoutStopSec=5
+# Plasma's start program is started again if it dies. Not after a log out, nor when the session ends by itself,
+# which both end it with 0. A restart does not ask ConditionPathExists= again, so this does: without it a desktop
+# that lost its socket to `zygone stop` is started until the limit.
+ExecCondition=/usr/bin/test -e /run/zygone/wayland-0
+Restart=on-failure
 
 [Install]
 WantedBy=multi-user.target

@@ -1,8 +1,8 @@
 # Desktops
 
 Put a desktop from a Droidspaces container on Zygone's screen, and make it start by itself. Zygone carries no
-desktop and no patch for one: the setup is a bind mount and a desktop's unit files. Which desktop ran on which
-phone is in [Devices](DEVICES.md).
+desktop and no patch for one: the setup is a switch in Droidspaces and a desktop's unit files. Which desktop ran
+on which phone is in [Devices](DEVICES.md).
 
 ## What the guest gets
 
@@ -22,27 +22,28 @@ Once the container [has the screen](#give-the-container-the-screen), it sees Zyg
 
 ## The container
 
-A [Droidspaces](https://github.com/ravindu644/Droidspaces-OSS) container that boots systemd. Debian 13 was
-tested.
+Any [Droidspaces](https://github.com/ravindu644/Droidspaces-OSS) container that boots systemd.
 
 ## Give the container the screen
 
-Zygone keeps its socket and pipes in `/data/local/zygone/guest` on the phone. Bind it to `/run/zygone` in the
-container, once, in the Droidspaces app:
+Once, in the Droidspaces app:
 
 1. **Open the container's menu:** tap its card while it is stopped, or press and hold it.
-2. **Edit Container Configuration,** then **Bind Mounts**, under Advanced Options.
-3. **Add Bind Mount.** **Folder on the phone:** `/data/local/zygone/guest`. **Path in the container:**
+2. **Edit Container Configuration,** then turn on **Zygone Display**. When it cannot be turned on, the line under
+   it says why: Zygone's daemon has to run, and one container at a time can have it.
+3. **Save Changes.** The container has the screen from its next start.
+
+### The bind mount by hand
+
+For a Droidspaces without the switch. In **Edit Container Configuration**:
+
+1. **Bind Mounts**, under Advanced Options.
+2. **Add Bind Mount.** **Folder on the phone:** `/data/local/zygone/guest`. **Path in the container:**
    `/run/zygone`. Leave the switches off, tap **Add**.
-4. **Save Changes.** The bind comes with the container's next start.
+3. **Save Changes.** The bind comes with the container's next start.
 
-On the command line it is `-B /data/local/zygone/guest:/run/zygone` on `start`, or
-`bind_mounts=/data/local/zygone/guest:/run/zygone` in `container.config`.
-[`/data/local/zygone/bin/zygone takeover -n NAME`](USAGE.md#takeover) adds it the same way. See Droidspaces'
-[bind mounts](https://github.com/ravindu644/Droidspaces-OSS/blob/main/Documentation/Features.md#bind-mounts).
-
-The folder is always there, so a restarted container gets the socket again. One desktop is shown at a time:
-with the bind in several containers, the first desktop to connect keeps the screen until it is gone.
+Several containers can have the bind, but one desktop is shown at a time: the first to connect keeps the screen
+until it is gone.
 
 ## Pick a desktop
 
@@ -65,18 +66,35 @@ Each desktop has two units:
 - **A path unit** starts the service when Zygone's socket appears while the container already runs, for
   example after `stop` and `daemon` again.
 
-A logout gives the phone back to Android, and the desktop stays down until the container restarts. After you
-change a unit or add a [GPU](GPU.md) drop-in, run `systemctl daemon-reload` and restart the desktop's service.
+When a desktop ends:
 
-## Switch desktops
+- **A logout** gives the phone back to Android, and the desktop stays down until the container restarts.
+- **A crash** starts it again. If it crashes at every start, systemd
+  [gives up](TROUBLESHOOTING.md#the-screen).
+- **Plasma and Plasma Mobile** restart a crashed KWin themselves. A session that ends by itself counts as a logout.
 
-As root in the container, here from Plasma to XFCE:
+After you change a unit or add a [GPU](GPU.md) drop-in, run `systemctl daemon-reload` and restart the desktop's
+service.
 
-```
-systemctl disable --now zygone-plasma.path
-systemctl daemon-reload && systemctl enable --now zygone-xfce.path
-systemctl start zygone-xfce      # which stops Plasma
-```
+## A desktop that is not root
+
+The desktops run as root. For another user:
+
+1. **Create the user.** In the container, as root:
+
+   ```
+   useradd -m -s /bin/bash -G aid_inet,aid_net_raw NAME
+   usermod -aG droidspaces-gpu NAME      # only for Turnip
+   ```
+
+   Many kernels up to 4.14 give a user no network without the two `aid_` groups. Every container installed by the
+   Droidspaces app has them.
+2. **Name the user.** In the Droidspaces app, **Edit Container Configuration**, then **Environment Variables**,
+   under Advanced Options. Add the line `DESKTOP_USER=NAME`, and **Save Changes**.
+3. **Restart the container.**
+
+The desktop, its sound server and Xwayland then run as that user. On XFCE, root's X11 programs are refused from then
+on: Xwayland lets in only the user it runs as.
 
 ---
 

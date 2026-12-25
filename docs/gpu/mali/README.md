@@ -27,8 +27,8 @@ for a stock phone.
 ## The drop-ins
 
 These are for a Bifrost Mali, such as the Mali-G76. Each desktop's service needs its own, or it draws with
-Debian's Mesa: Plasma Mobile glitched until its unit got a copy of Plasma's. Run the lines for your desktop in
-the container, as root:
+the distribution's Mesa: Plasma Mobile glitched until its unit got a copy of Plasma's. Run the lines for your
+desktop in the container, as root:
 
 ```
 # Plasma
@@ -46,7 +46,7 @@ systemctl daemon-reload && systemctl restart zygone-xfce
 ```
 
 The files: [mali.conf](mali.conf), [mali-xfce.conf](mali-xfce.conf), [mali-x.conf](mali-x.conf). Delete one
-and restart the desktop to go back to Debian's Mesa.
+and restart the desktop to go back to the distribution's Mesa.
 
 A Valhall Mali, such as the Mali-G57, runs the same `mali.conf` without its last two lines, which only
 Bifrost needs. For Plasma, as root:

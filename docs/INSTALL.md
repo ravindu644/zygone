@@ -71,9 +71,8 @@ first.
 
 ## The first desktop
 
-1. **Give the container the screen** with a bind mount of `/data/local/zygone/guest` to `/run/zygone`
-   ([how](DESKTOPS.md#give-the-container-the-screen)), and set up the desktop's
-   [units](DESKTOPS.md#pick-a-desktop). Both once.
+1. **[Give the container the screen](DESKTOPS.md#give-the-container-the-screen)** in Droidspaces, and set up
+   the desktop's [units](DESKTOPS.md#pick-a-desktop). Both once.
 2. **Start the container** in Droidspaces, or restart it. The phone's screen switches to the desktop, and
    touches go to it. From now on this happens whenever the container starts, at boot too.
 3. **Back to Android:** tap the bar on the screen's right edge, then More, then Return, or hold Volume Down
@@ -107,9 +106,12 @@ Uninstall the app like any other. Remove the module and reboot. Its uninstall sc
 rm -r /data/local/zygone      # the program, its log, and the settings it kept
 ```
 
-Zygone puts nothing into a container. Delete the bind mount in Droidspaces (with the folder gone, it is
-skipped with a warning), and what you added yourself: the desktop's units and drop-ins, and the
-[sound](SOUND.md) file.
+Zygone puts nothing into a container. What you added yourself:
+
+- **In Droidspaces:** turn **Zygone Display** off, or delete the
+  [bind mount](DESKTOPS.md#the-bind-mount-by-hand).
+- **In the container:** delete the desktop's units and drop-ins, `/usr/local/bin/zygone-user`, and the
+  [sound](SOUND.md) file.
 
 ---
 

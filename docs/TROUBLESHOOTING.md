@@ -77,9 +77,20 @@ or its desktop's service.
 
 ## The screen
 
-**The desktop does not come up when the container starts.** `/run/zygone` in it is empty or missing: give it
-the bind mount ([Desktops](DESKTOPS.md#give-the-container-the-screen)) and restart it. Or the daemon does not
-run: see [The module](#the-module).
+**The desktop does not come up when the container starts.** `/run/zygone` in it is empty or missing:
+[give it the screen](DESKTOPS.md#give-the-container-the-screen) and restart it. Or the daemon does not run: see
+[The module](#the-module).
+
+**The desktop does not come up after you set `DESKTOP_USER`.** As root in the container,
+`journalctl -t zygone-user` says `DESKTOP_USER names no user of this container`: the name has a typo, or
+[the user](DESKTOPS.md#a-desktop-that-is-not-root) was never created.
+
+**The desktop crashed a few times and stays down.** After 5 starts in a minute systemd gives up. Once the cause is
+fixed, as root in the container, here for XFCE:
+
+```
+systemctl reset-failed && systemctl start zygone-xfce.path zygone-xfce
+```
 
 **A desktop is not shown, and the log says `refused pid N: its PID namespace A is not the one shown, B`.**
 Another guest's desktop has the screen, and one is shown at a time. The phone and its chroots count as one
@@ -97,8 +108,8 @@ or its tile, or run `/data/local/zygone/bin/zygone show`.
 seconds after that. Restart its service then, as root in the container: `systemctl restart zygone-plasma`, or
 your desktop's.
 
-**Two desktops start at once.** Two desktops' path units are enabled. Enable one: see
-[Switch desktops](DESKTOPS.md#switch-desktops).
+**Two desktops start at once.** Two desktops' path units are enabled, and only one should be. As root in the
+container, here to drop Plasma, `systemctl disable zygone-plasma.path`, then restart the container.
 
 **XFCE has the wrong size, 1280x960.** It saved Xwayland's size at its start as its display setting. Delete
 `~/.config/xfce4/xfconf/xfce-perchannel-xml/displays.xml` in the guest.
@@ -139,8 +150,8 @@ Adreno with lfdevs' Mesa. Two variables for the guest's Mesa fix it: see
 
 **An X11 OpenGL program on an Adreno ends with `X error: 11`, or crashes.** `glxinfo` prints
 `xcb_dri3_pixmap_from_buffer[s] failed` and `X error: 11`; `glxgears` crashes. lfdevs' kgsl driver marks its
-pictures with a number only Termux:X11 knows, and Xwayland refuses them. Reported as
-[#142](https://github.com/lfdevs/mesa-for-android-container/issues/142). Workaround:
+pictures with a number only [Termux:X11](https://github.com/termux/termux-x11) knows, and Xwayland refuses them.
+Reported as [#142](https://github.com/lfdevs/mesa-for-android-container/issues/142). Workaround:
 [X11 programs on an Adreno](gpu/turnip/README.md#xfce-and-other-x11-programs).
 
 **Plasma on Zink has no animations.** KWin turns them off when it thinks it draws on the CPU:
