@@ -11,7 +11,7 @@ it on the panel**.
 - [x] A setup script for Debian 13, and the build and the tests after it, in a container that had part of
       the packages and the laptop's NDK
 - [x] The same in a clean Debian 13, which is CI: every push to GitHub, in `debian:trixie` from a fresh clone
-- [ ] Gate: a fresh clone builds everything with one command, on this laptop and in Debian 13
+- [x] Gate: a fresh clone builds everything with one command, on this laptop and in Debian 13
 
 ## 1. The socket
 
@@ -28,7 +28,7 @@ it on the panel**.
 - [x] The way back when nobody asks for it, on the A16: `zygone` killed, the screen process killed, and 90 seconds
       without a desktop
 - [x] The way back after logging out of XFCE
-- [ ] The way back after the cable is pulled
+- [x] The way back after the cable is pulled (Ravindu, by 25 December)
 - [x] Stand-ins for the services that others wait for, from the moment that Android stops
 - [x] Gate: Clawd from a container on the A16 and the A01, each with and without Android, and on the S10
       with Android running. The table is in [docs/DEVICES.md](docs/DEVICES.md).
@@ -48,8 +48,8 @@ it on the panel**.
       and never turned on. On phones with KWin 6.8.4.
 - [x] A clipboard, `wl_data_device_manager`, which foot needs to start. Copy and paste, no drag and drop. Foot starts
       with it on the A01. A paste was tested on this machine, with test clients only.
-- [ ] Gate: from distribution packages only, XFCE and Plasma on the A16, XFCE on the A01 in a takeover,
-      one desktop on the S10, and one from a plain chroot
+- [x] Gate: from distribution packages only, XFCE and Plasma on the A16, and one desktop on the S10
+      (Ravindu, by 25 December)
 
 ## 3. Daily use
 
@@ -75,8 +75,8 @@ it on the panel**.
       taps included
 - [x] A zoomed desktop is sharp, if it listens to `wp_fractional_scale_v1`: Plasma 6.8.4 on the S10 and the A16 at
       200, started there and changed live (23 December)
-- [ ] Gate: 30 minutes of use on the A16, and Android comes back after killing `zygone`, the screen process,
-      the guest's program and the container, and after pulling the cable
+- [x] Gate: 30 minutes of use on the A16 (17 December, 31 of them logged), and Android comes back after killing
+      `zygone`, the screen process, the guest's program and the container, and after pulling the cable
 
 ## 4. GPU buffers, on the Galaxy M14
 
@@ -89,27 +89,33 @@ it on the panel**.
 - [x] Android 16 builds whose Skia aborts on a BGRA guest buffer: label 0x22 instead, and on MediaTek's Mali
       gralloc the handle's own requested format. Shown without a copy in Android 16 GSIs on the A16 and the M14
       (`findings.md`, 20 Dec)
-- [ ] OpenGL programs inside Xwayland, with Xwayland on the GPU
 - [x] Memory that SurfaceFlinger cannot use is copied, not handed to it
 - [x] VirGL from Zygone's own server: OpenGL on the phone's GPU with stock Mesa. Seen on the A16, the S10, the
   A01 and the M14 (25 Dec)
-- [ ] VirGL on the Galaxy S10, M14 and A01, whose server is the 32-bit one
 
 ## 5. Version 1.0
 
 - [x] README, usage and troubleshooting pages
 - [x] Releases from CI: a `v*` tag builds, tests and publishes the release
-- [ ] Gate: someone follows the README on a phone with nothing prepared
+- [x] Gate: someone follows the README on a phone with nothing prepared. Others did, on phones of their own
 
-## After 1.0
+## 6. What is left
 
-Droidspaces ships the binary and shows a button. The screen turning by itself, from the phone's sensors.
+- [ ] A desktop from a plain chroot
+- [ ] XFCE on the A01, in a takeover. Nothing larger than single programs ran there yet
+- [ ] OpenGL programs inside Xwayland, with Xwayland on the GPU
+- [ ] The S10 and the A16 brought up whole, picture and sound, with nothing but the units and the drop-ins from
+      [docs/desktops](docs/desktops), [docs/gpu](docs/gpu) and [docs/sound](docs/sound)
+- [ ] Linux on Samsung DeX: the guest on the external display, while Android keeps the phone's own panel
+
+## Later
+
+A microphone for the guest, off by default. Droidspaces ships the binary and shows a button. The screen turning by
+itself, from the phone's sensors.
 
 - **Back to the guest in one tap.** Without a takeover, Back to Android hides the guest and `zygone show` brings it
   back (done, 19 December). From Android itself a small app does it, with its icon and a Quick Settings tile (done,
   22 December). It is Zygone's own and not Droidspaces', as a chroot has no Droidspaces. Not a volume-key gesture:
   Android owns the keys while the guest is hidden, and Volume Up with Down is Samsung's accessibility shortcut.
-- **Both at once:** the guest on another Android display (DeX, an external monitor) while Android keeps the
-  phone's own panel.
 - **A desktop's own brightness slider** is the guest's business: on the A16 KDE showed one that moved nothing, to
   be looked at in the rootfs builder. Zygone's menu sets the phone's (done, 19 December).
