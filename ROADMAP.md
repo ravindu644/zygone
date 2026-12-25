@@ -101,7 +101,7 @@ it on the panel**.
 
 ## 6. What is left
 
-- [ ] A desktop from a plain chroot
+- [x] A desktop from a plain chroot: weston 16 from Alpine 3.25, on the M14 (25 December)
 - [ ] XFCE on the A01, in a takeover. Nothing larger than single programs ran there yet
 - [ ] OpenGL programs inside Xwayland, with Xwayland on the GPU
 - [ ] The S10 and the A16 brought up whole, picture and sound, with nothing but the units and the drop-ins from
