@@ -7,14 +7,15 @@
 
 # Zygone
 
-Zygone turns a rooted Android phone's screen into a Wayland socket. Its daemon starts with the phone, a
-[Droidspaces](https://github.com/ravindu644/Droidspaces-OSS) container gets the socket with a bind mount, and
-its desktop comes up on the phone's own screen, with touch, when the container starts. Volume Down held
-brings Android back, and a Quick Settings tile brings the desktop back as it was. The picture goes through
-Android's own display service, so Zygone has no display driver code.
+Zygone turns a rooted Android phone's screen into a Wayland socket. Share it with a
+[Droidspaces](https://github.com/ravindu644/Droidspaces-OSS) container, and the container's desktop comes up on
+the phone's own screen.
 
-- **Any desktop, unpatched, on the phone's GPU.** Plasma, Plasma Mobile, GNOME, and XFCE through Xwayland
-  booted so far, GPU accelerated on Adreno and Mali.
+Hold Volume Down to go back to Android. Tap a Quick Settings tile to return to the desktop, just as you left it.
+
+- **Any desktop, unpatched, on the phone's GPU.** Zygone speaks plain Wayland, so the desktop is your choice.
+  Booted so far: Plasma, Plasma Mobile, GNOME, Phosh, Hyprland, Niri, Sway, Weston, and XFCE through Xwayland.
+  GPU acceleration works on Adreno and Mali.
 - **Rotation and scale done for the desktop.** Zygone turns and scales the picture itself, from its menu on
   the screen's edge, so a desktop needs no rotation or odd scale of its own.
 - **Android and Linux, one tap apart.** The desktop waits while you use Android, and Zygone's small
@@ -24,6 +25,7 @@ Android's own display service, so Zygone has no display driver code.
 - **The phone as a Linux computer.** In a takeover Android stops and the container boots in its place. With
   Droidspaces' host networking it runs the phone's Wi-Fi itself; in NAT mode it has no network. Android
   comes back after it.
+- **No display driver code.** The picture goes through Android's own display service.
 
 ## Get started
 
