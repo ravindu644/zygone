@@ -45,11 +45,6 @@ jobs:
     - name: Install git
       run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates
 
-    # freedesktop.org's GitLab is often down, and the checkout with it. A pinned
-    # commit's hash is its content, so a mirror cannot hand us anything else.
-    - name: Take Wayland from its mirror on GitHub
-      run: git config --system url.https://github.com/wayland-mirror/.insteadOf https://gitlab.freedesktop.org/wayland/
-
     # All of the history: the version check below looks for the tag
     - uses: actions/checkout@v5
       with:

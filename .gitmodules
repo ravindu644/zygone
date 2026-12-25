@@ -1,20 +1,20 @@
 [submodule "external/wayland"]
 	path = external/wayland
-	url = https://gitlab.freedesktop.org/wayland/wayland.git
+	url = https://github.com/Droidspaces/wayland.git
 	shallow = true
 [submodule "external/wayland-protocols"]
 	path = external/wayland-protocols
-	url = https://gitlab.freedesktop.org/wayland/wayland-protocols.git
+	url = https://github.com/Droidspaces/wayland-protocols.git
 	shallow = true
 [submodule "external/libffi"]
 	path = external/libffi
-	url = https://github.com/libffi/libffi.git
+	url = https://github.com/Droidspaces/libffi.git
 	shallow = true
 [submodule "external/virglrenderer"]
 	path = external/virglrenderer
-	url = https://gitlab.freedesktop.org/virgl/virglrenderer.git
+	url = https://github.com/Droidspaces/virglrenderer.git
 	shallow = true
 [submodule "external/libepoxy"]
 	path = external/libepoxy
-	url = https://github.com/anholt/libepoxy.git
+	url = https://github.com/Droidspaces/libepoxy.git
 	shallow = true

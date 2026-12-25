@@ -45,12 +45,14 @@ fails there.
 
 ## Submodules
 
-Pinned:
+Pinned, and fetched from copies in the [Droidspaces](https://github.com/Droidspaces) organization, so a build does not
+need their own hosts. `.github/workflows/mirror.yml` updates the copies every day, never by force. A pinned commit's
+hash is its content, so a copy cannot hand us anything else.
 
-| Submodule | Version | Licence |
-|---|---|---|
-| `external/wayland` | 1.26.0 | MIT |
-| `external/wayland-protocols` | 1.50 | MIT |
-| `external/libffi` | 3.8.3 | MIT |
-| `external/virglrenderer` | 1.3.0 | MIT |
-| `external/libepoxy` | 1.5.10 | MIT |
+| Submodule | Version | Licence | Copied from |
+|---|---|---|---|
+| `external/wayland` | 1.26.0 | MIT | <https://gitlab.freedesktop.org/wayland/wayland> |
+| `external/wayland-protocols` | 1.50 | MIT | <https://gitlab.freedesktop.org/wayland/wayland-protocols> |
+| `external/libffi` | 3.8.3 | MIT | <https://github.com/libffi/libffi> |
+| `external/virglrenderer` | 1.3.0 | MIT | <https://gitlab.freedesktop.org/virgl/virglrenderer> |
+| `external/libepoxy` | 1.5.10 | MIT | <https://github.com/anholt/libepoxy> |
