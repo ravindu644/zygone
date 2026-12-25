@@ -30,7 +30,7 @@ Once, in the Droidspaces app:
 
 1. **Open the container's menu:** tap its card while it is stopped, or press and hold it.
 2. **Edit Container Configuration,** then turn on **Zygone Display**. When it cannot be turned on, the line under
-   it says why: Zygone's daemon has to run, and one container at a time can have it.
+   it says why: Zygone's daemon has to run. Several containers can have it on.
 3. **Save Changes.** The container has the screen from its next start.
 
 ### The bind mount by hand
