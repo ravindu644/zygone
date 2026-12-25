@@ -24,6 +24,12 @@ on:
         required: false
         type: string
 
+# A new push stops the older run on its branch. Never a release: a tag has a
+# group of its own, and so has a manual run with tag_name.
+concurrency:
+  group: ci-${{ github.ref }}-${{ inputs.tag_name }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' && !inputs.tag_name }}
+
 permissions:
   # Only the release job writes, and it asks for that itself
   contents: read
@@ -34,7 +40,7 @@ env:
 
 jobs:
   build:
-    name: Build & test
+    name: Build
     runs-on: ubuntu-latest
     container: debian:trixie
     defaults:
@@ -69,11 +75,13 @@ jobs:
           [ -z "$TAGGED" ] || [ "$TAGGED" = "$(git rev-parse HEAD)" ] || { echo "Tag $TAG already exists on another commit: run this from the tag"; exit 1; }
         fi
 
+    # No cache: the SDK's saved 6 seconds in a job that nothing waits for, and
+    # Debian's packages download in 2
     - name: Install the toolchains
       run: scripts/setup-debian.sh
 
     - name: Build both architectures, as a Magisk and KernelSU module
-      run: make module
+      run: make -j"$(nproc)" module
 
     # A pull request never sees the key. A release signed with a throwaway one
     # could never be updated, so a release without the key stops here.
@@ -90,12 +98,6 @@ jobs:
           echo "A release needs the app's key: set the secrets RELEASE_KEYSTORE and KEYSTORE_PASSWORD"; exit 1
         fi
         make app
-
-    - name: Test
-      run: make check
-
-    - name: Test with the sanitizers
-      run: make check-asan
 
     - name: Check the formatting
       run: make format && git diff --exit-code
@@ -115,9 +117,38 @@ jobs:
         if-no-files-found: error
         retention-days: 14
 
+  # Each on a machine of its own: they wait on clocks more than they compute
+  test:
+    name: make ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [check, check-asan]
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - name: Install git
+      run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates
+
+    - uses: actions/checkout@v5
+      with:
+        submodules: true
+
+    - name: Trust the checkout
+      run: git config --global --add safe.directory '*'
+
+    - name: Install the toolchains
+      run: scripts/setup-debian.sh tests
+
+    - name: Test
+      run: make -j"$(nproc)" ${{ matrix.suite }}
+
   release:
     name: Release
-    needs: build
+    needs: [build, test]
     # When TAG is set: a job's if cannot read env
     if: inputs.tag_name || github.ref_type == 'tag'
     runs-on: ubuntu-latest

@@ -5,6 +5,8 @@
 #
 # Run as root on an amd64 Debian 13 (trixie). CI runs this same file. After it,
 # `make`, `make armhf`, `make check` and `make format` work with no settings.
+# With the argument `tests` it leaves out the Android SDK and NDK, which
+# `make check` and `make check-asan` do not need.
 set -e
 dir=/usr/local/bin
 sdk=${ANDROID_HOME:-/opt/android-sdk}
@@ -48,6 +50,8 @@ mk() {
 }
 mk aarch64-linux-musl aarch64-linux-gnu
 mk arm-linux-musleabihf arm-linux-gnueabihf
+
+[ "${1:-}" != tests ] || exit 0
 
 # The versions TOOLCHAINS.md names. The Makefile looks in /opt/android-sdk by itself.
 ANDROID_HOME=$sdk sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
