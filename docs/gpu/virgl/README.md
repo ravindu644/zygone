@@ -1,8 +1,8 @@
 # VirGL
 
 OpenGL on the phone's GPU with stock Mesa. The program in the container sends its OpenGL to Zygone, whose server draws
-it with the phone's own driver, so it needs nothing special of the kernel. Seen on a Mali-G57, a Mali-G76 and an
-Adreno 505.
+it with the phone's own driver, so it needs nothing special of the kernel. Seen on a Mali-G57, a Mali-G76, an
+Adreno 505 and an Adreno 610.
 
 Nothing to install or switch on: the server is part of Zygone, and starts with it. The container needs no GPU device,
 so Droidspaces' [GPU Access](https://github.com/ravindu644/Droidspaces-OSS/blob/main/Documentation/Features.md#gpu-access)

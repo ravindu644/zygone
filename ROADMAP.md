@@ -91,8 +91,8 @@ it on the panel**.
       (`findings.md`, 20 Dec)
 - [ ] OpenGL programs inside Xwayland, with Xwayland on the GPU
 - [x] Memory that SurfaceFlinger cannot use is copied, not handed to it
-- [x] VirGL from Zygone's own server: OpenGL on the phone's GPU with stock Mesa. Seen on the A16, the S10 and the
-  A01 (25 Dec)
+- [x] VirGL from Zygone's own server: OpenGL on the phone's GPU with stock Mesa. Seen on the A16, the S10, the
+  A01 and the M14 (25 Dec)
 - [ ] VirGL on the Galaxy S10, M14 and A01, whose server is the 32-bit one
 
 ## 5. Version 1.0

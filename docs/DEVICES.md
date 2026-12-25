@@ -22,7 +22,7 @@ person, "pixels" means a checked screenshot. The guest settings behind these run
 | Hyprland 0.57.2 on Arch Linux, Android's UI on | | | on Mali through PanVK and Zink, the wheel too: pixels. It asks for no touch, so fingers need [touchpad mode](INPUT.md#the-touchscreen-as-a-touchpad) | | |
 | Sound during a takeover, from PulseAudio | heard | | heard | heard | |
 | A container that boots after Android is gone: XFCE, NetworkManager joins Wi-Fi, Docker starts | pixels, used by hand | | pixels, used by hand | | |
-| OpenGL through [VirGL](gpu/virgl/README.md), Zygone's own server: XFCE, Wayland programs, a takeover | pixels, `virgl (Mali-G57 MC2)` | pixels, `virgl (Adreno (TM) 505)`, 32-bit server, single programs | pixels, `virgl (Mali-G76)`, single programs | | |
+| OpenGL through [VirGL](gpu/virgl/README.md), Zygone's own server: XFCE, Wayland programs, a takeover | pixels, `virgl (Mali-G57 MC2)` | pixels, `virgl (Adreno (TM) 505)`, 32-bit server, single programs | pixels, `virgl (Mali-G76)`, single programs | pixels, `virgl (Adreno (TM) 610)`, single programs and inside Plasma Mobile | |
 | glxgears on stock Xwayland, Mesa on the CPU, unprivileged Ubuntu 24.04 container | | pixels, about 305 fps | | | |
 | A GPU desktop's picture | as Android layers, see [A picture in layers](#a-picture-in-layers) | | drawn by its Mali when stacked, else copied by the CPU | shown without a copy | copied: its mapper refused the guest's memory (`validateBufferSize(...) failed: 3`) |
 | Android 16's SurfaceFlinger with a GPU desktop shown | | | | | rebooted the phone on 1.1.2 or 1.1.3, see `findings.md`; no reboot on 1.1.5, reported by its owner |
@@ -156,9 +156,13 @@ at 68 to 90. With Android's UI gone, in a takeover, one ran at 53. Two in window
 colours checked by pixels. Alpine 3.23's stock Mesa 25.2.7, in a container without a GPU device, drew too.
 
 The Galaxy S10, Debian 13, `glmark2-es2-wayland -s 900x900`: `refract` 59 fps, `build` 98, `terrain` 31. On the CPU 2, 55
-and 1, but through Zink on llvmpipe, which that Mesa took by itself, so not to be compared with the table. Full-screen gears ran at 59 either way, on its 60 Hz panel, and four at once at 30 to 32 each.
+and 1, but through Zink on llvmpipe, which that Mesa took by itself, so not to be compared with the table. Full-screen
+gears ran at 59 either way, on its 60 Hz panel, and four at once at 30 to 32 each.
 The Galaxy A01, Ubuntu 24.04 with stock Mesa 25.2.8: full-screen gears at 30 to 35 fps against 44 to 51 on the CPU, four at
 once at 11 each, and `glxgears` at 700x700 on Xwayland at 58 to 60.
+The Galaxy M14, Debian 13: `refract` 18 fps, `build` 47, `terrain` 10. On the CPU 3, 82 and 1, through Zink again. Full-screen
+gears ran at 40 to 49 against 61 on the CPU, four at once at 20 each, and one inside Plasma Mobile at 26 to 38. Turnip
+is there for that GPU too, and this is not a comparison with it.
 
 On Android's ANGLE in place of the Mali's OpenGL ES driver, `glmark2-es2-wayland -s 900x900`: `refract` 37 fps against 43,
 `build` 95 against 101, `terrain` 29 against 21.
