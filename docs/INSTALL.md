@@ -17,9 +17,9 @@ A few parts need more, and without them Zygone goes on without that part:
 |---|---|---|
 | The menu's brightness while Android's UI is on | Android 12 | The row reads "-". During a takeover it works from Android 10 |
 | Each picture waits until the screen took the one before | Android 12 | A desktop faster than the screen draws pictures that are never shown |
-| Android's touch boost, a faster CPU under a finger | Android 11, and a phone maker that ships the newer power service | No boost. The Galaxy A01 has none |
+| Android's touch boost, a faster CPU under a finger | Android 11, and a phone maker that ships the newer power service | No boost |
 | The volume keys on the desktop's own volume, without a takeover | `/dev/uinput` and a Linux kernel 4.5 or newer | The keys stay Android's, and the two volumes stack |
-| The GPU held fast while the desktop is in use | A MediaTek, Snapdragon or Exynos GPU: Zygone's `check` command names it | The GPU's own pace. On the Galaxy A16 a dragged window went 52 frames a second against 85: see [Devices](DEVICES.md#dragging-a-window) |
+| The GPU held fast while the desktop is in use | A MediaTek, Snapdragon or Exynos GPU: Zygone's `check` command names it | The GPU's own pace. On a Mali-G57 a dragged window went 52 frames a second against 85: see [Devices](DEVICES.md#dragging-a-window) |
 
 ## Install
 

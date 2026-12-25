@@ -1,7 +1,7 @@
 # Adreno: Turnip
 
-lfdevs' Mesa on an Adreno: Turnip for Vulkan, and a kgsl OpenGL driver the desktop draws with. Seen on the
-Galaxy M14's Adreno 610.
+lfdevs' Mesa on an Adreno: Turnip for Vulkan, and a kgsl OpenGL driver the desktop draws with. Seen on an
+Adreno 610.
 
 ## Install the Mesa
 
@@ -28,7 +28,7 @@ curl -fL --create-dirs -o /etc/systemd/system/zygone-plasma-mobile.service.d/tur
 systemctl daemon-reload && systemctl restart zygone-plasma-mobile
 ```
 
-The [renderer](../../GPU.md#who-draws-now) then reads `FD610` on the M14.
+The [renderer](../../GPU.md#who-draws-now) then reads `FD` and the GPU's number, such as `FD610`.
 
 - **`MESA_LOADER_DRIVER_OVERRIDE=kgsl`** picks that Mesa's kgsl OpenGL driver, which KWin draws with.
 - **`MESA_DRI3_DISABLE_PRESENT_WAIT_FENCE=0`** makes programs wait for their own GPU work before handing a
@@ -41,7 +41,7 @@ Measurements are in [Devices](../../DEVICES.md#the-guests-mesa-settings-measured
 ### Zink instead
 
 [turnip-zink.conf](turnip-zink.conf) puts the whole desktop on Zink, OpenGL over Turnip, in place of
-`turnip.conf`. KWin on the M14 drew with "zink Vulkan 1.3 (Turnip Adreno 610)". Which of the two is faster
+`turnip.conf`. On an Adreno 610 KWin drew with "zink Vulkan 1.3 (Turnip Adreno 610)". Which of the two is faster
 was not measured. For Plasma, as root:
 
 ```
@@ -69,10 +69,10 @@ Until a fixed build is out:
   systemctl daemon-reload && systemctl restart zygone-xfce
   ```
 
-  Full-screen glxgears on the M14: 84 FPS, against 50 on llvmpipe. EGL-on-X11 programs such as `es2gears_x11`
+  Full-screen glxgears on an Adreno 610: 84 FPS, against 50 on llvmpipe. EGL-on-X11 programs such as `es2gears_x11`
   stay on llvmpipe.
 - **Plasma and Plasma Mobile:** programs started from the desktop inherit the kgsl driver. Start an X11 OpenGL
-  program without it, and it runs on Zink over Turnip (86 FPS in glxgears on the M14):
+  program without it, and it runs on Zink over Turnip (86 FPS in glxgears on an Adreno 610):
 
   ```
   env -u MESA_LOADER_DRIVER_OVERRIDE glxgears

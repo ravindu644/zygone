@@ -56,9 +56,8 @@ used: the Galaxy A01 runs 32-bit Android on a 64-bit kernel.
 ## On a phone
 
 Run `adb devices` first, every time. Serials and what each phone may be used for are in `.local/ENV.md`,
-which git ignores. **The Galaxy S10 is a home router at times: read there whether it is one now, and never
-stop anything on it while it is.** Ask before any run of `zygone takeover`, on any phone. It closes every
-open app. The program goes where the module puts it, by a rename, so a running daemon keeps its old file:
+which git ignores. Ask before any run of `zygone takeover`, on any phone. It closes every open app. The
+program goes where the module puts it, by a rename, so a running daemon keeps its old file:
 
 ```
 adb push output/zygone /data/local/tmp/

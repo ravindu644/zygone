@@ -16,8 +16,8 @@ glxinfo -B | grep renderer                # X11 programs
 | The renderer reads | Who draws |
 |---|---|
 | `llvmpipe (LLVM ...)` | The CPU. Fine for a desktop and 2D programs, slow for 3D |
-| `virgl (Mali-G57 MC2)` | The phone's GPU through VirGL, named in the brackets. Seen on the Galaxy A16 |
-| `FD610` | The Adreno 610 itself, through [lfdevs' Mesa](gpu/turnip/README.md). Seen on the Galaxy M14 |
+| `virgl (Mali-G57 MC2)` | The phone's GPU through VirGL, named in the brackets |
+| `FD610` | The Adreno itself, here an Adreno 610, through [lfdevs' Mesa](gpu/turnip/README.md) |
 | `zink Vulkan ...(...)` | OpenGL on top of the Vulkan driver in the brackets, such as PanVK on a Mali |
 
 `libEGL warning: egl: failed to create dri2 screen` followed by `llvmpipe` means no GPU driver could start.
@@ -62,7 +62,7 @@ XFCE needs no Mesa of your own, on any GPU.
   4. The renderer should read `virgl (` and your GPU's name. If it stays `llvmpipe`, see
      [Droidspaces' VirGL notes](https://github.com/ravindu644/Droidspaces-OSS/blob/main/Documentation/Graphics-and-Audio.md#virgl).
 
-On the Galaxy A16 under XFCE, `glmark2` on VirGL against llvmpipe: 44 against 8 fps in `refract`, 21 against 3
+On a Mali-G57 under XFCE, `glmark2` on VirGL against llvmpipe: 44 against 8 fps in `refract`, 21 against 3
 in `terrain`. See [Devices](DEVICES.md#the-guests-gpu-is-the-guests-business).
 
 ---

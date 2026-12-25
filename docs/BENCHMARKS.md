@@ -70,7 +70,7 @@ client under it got 45. Count a client's own frames too.
 - `adb logcat -s zygone` has a line that begins with "the desktop is shown" or "the desktop is copied", and
   why.
 - `top -H` as root gives each thread's share of a core. Zygone's screen runs in an `app_process`.
-- Adreno: `/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage` and `clock_mhz`. The Galaxy S10's Mali:
+- Adreno: `/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage` and `clock_mhz`. A Mali in a Samsung Exynos:
   `/sys/kernel/gpu/gpu_busy`.
 
 **Look at the panel.** Logs are not proof: SurfaceFlinger once reported 90 fps over a black panel. A

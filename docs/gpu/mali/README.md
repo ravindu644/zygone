@@ -1,6 +1,7 @@
 # Mali, natively (advanced)
 
-The Galaxy S10 and the Galaxy A16 run Plasma, Plasma Mobile and XFCE on their Mali. Not for a stock phone.
+Plasma, Plasma Mobile and XFCE on the phone's Mali, seen on a Mali-G76 (Bifrost) and a Mali-G57 (Valhall). Not
+for a stock phone.
 
 ## What it needs
 
@@ -14,19 +15,20 @@ The Galaxy S10 and the Galaxy A16 run Plasma, Plasma Mobile and XFCE on their Ma
   ([#144](https://github.com/lfdevs/mesa-for-android-container/issues/144)).
 - **A build links the libraries of its day.** On Arch, install the newest build after a system upgrade:
   [`fdde9c0`](https://github.com/ravindu644/mesa-for-android-container/commit/fdde9c0320f0867b38262e0fba5ac50c971dae0c) needs `libdisplay-info.so.3`, Arch has only `.so.4`, which [`7dda980`](https://github.com/ravindu644/mesa-for-android-container/commit/7dda9804f08795913192dfd437631c93a0de01b9) links.
-- **A kernel with kbase's dma-fence support,** and `vgem` for a render node. On the A16 the patched kbase and
-  `vgem.ko` are swapped into the running kernel, and Android's UI restarts once. Patches and swap script:
+- **A kernel with kbase's dma-fence support,** and `vgem` for a render node. On the Mali-G57 the patched
+  kbase and `vgem.ko` were swapped into the running kernel, and Android's UI restarted once. Patches and swap
+  script:
   [mali-container-gpu](https://github.com/ravindu644/mali-container-gpu) (`raw/kernel/`,
   `raw/device/kbase-swap/`).
-- **XFCE's OpenGL** on the S10 runs on Panfrost straight on kbase, from
+- **XFCE's OpenGL** runs on Panfrost straight on kbase, seen on the Mali-G76, from
   [ravindu644/tensor-g1-proot-gpu](https://github.com/ravindu644/tensor-g1-proot-gpu/tree/zygone/mediatek-atoms),
   built into `/opt/panfrost-kbase`.
 
 ## The drop-ins
 
-These are the S10's (Mali-G76, Bifrost). Each desktop's service needs its own, or it draws with Debian's Mesa:
-on the S10, Plasma Mobile glitched until its unit got a copy of Plasma's. Run the lines for your
-desktop in the container, as root:
+These are for a Bifrost Mali, such as the Mali-G76. Each desktop's service needs its own, or it draws with
+Debian's Mesa: Plasma Mobile glitched until its unit got a copy of Plasma's. Run the lines for your desktop in
+the container, as root:
 
 ```
 # Plasma
@@ -46,14 +48,12 @@ systemctl daemon-reload && systemctl restart zygone-xfce
 The files: [mali.conf](mali.conf), [mali-xfce.conf](mali-xfce.conf), [mali-x.conf](mali-x.conf). Delete one
 and restart the desktop to go back to Debian's Mesa.
 
-A Valhall Mali, such as the A16's Mali-G57, runs the same `mali.conf` without its last two lines, which only
+A Valhall Mali, such as the Mali-G57, runs the same `mali.conf` without its last two lines, which only
 Bifrost needs. For Plasma, as root:
 
 ```
 sed -i '/Bifrost only when asked/,/PAN_I_WANT_A_BROKEN_VULKAN_DRIVER/d' /etc/systemd/system/zygone-plasma.service.d/mali.conf
 ```
-
-The A16's units start PipeWire instead of PulseAudio: see [Sound](../../sound/pipewire/README.md).
 
 ---
 

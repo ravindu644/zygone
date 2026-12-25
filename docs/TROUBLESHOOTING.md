@@ -133,8 +133,8 @@ auto-rotate on in Android's quick settings.
 
 ## The GPU
 
-**Programs under Plasma get half the frames, or Firefox shows old frames now and then.** Seen on the Galaxy
-M14 with the GPU. Two variables for the guest's Mesa fix it: see
+**Programs under Plasma get half the frames, or Firefox shows old frames now and then.** Seen on an
+Adreno with lfdevs' Mesa. Two variables for the guest's Mesa fix it: see
 [Adreno](gpu/turnip/README.md#plasma-and-plasma-mobile).
 
 **An X11 OpenGL program on an Adreno ends with `X error: 11`, or crashes.** `glxinfo` prints
@@ -160,7 +160,7 @@ its variables for one unit only, so a desktop's unit without its own drop-in doe
 Give each desktop's unit its own. See [Mali](gpu/mali/README.md#the-drop-ins).
 
 **Plasma on a Mali draws black, and its journal fills with `MESA: error: ZINK: vkCreateSemaphore failed
-(VK_ERROR_INVALID_EXTERNAL_HANDLE)`.** From the guest's Zink on PanVK, seen on the Galaxy A16 with the patched
+(VK_ERROR_INVALID_EXTERNAL_HANDLE)`.** From the guest's Zink on PanVK, seen on a Mali-G57 with the patched
 kbase and vgem loaded. The cause is not known. vkcube straight on Zygone showed a real picture there.
 
 ## Touch and the mouse
@@ -193,7 +193,7 @@ NetworkManager was installed after the container was made.
 
 **Docker in a host-networking container fails with `iptables -N DOCKER`: "No chain/target/match by that
 name".** Android's firewall rules name files the container does not have. During a takeover those rules are
-emptied, and Docker 26.1.5 started on the Galaxy A16.
+emptied, and Docker 26.1.5 started.
 
 **A NAT-mode container has no internet after Android's UI came back.** `net.ipv4.conf.<interface>.forwarding`
 was 0 on every interface although `net.ipv4.ip_forward` read 1. Writing 0 and then 1 into `ip_forward` brings
