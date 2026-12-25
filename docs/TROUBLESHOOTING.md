@@ -92,6 +92,10 @@ fixed, as root in the container, here for XFCE:
 systemctl reset-failed && systemctl start zygone-xfce.path zygone-xfce
 ```
 
+**Plasma or Plasma Mobile turns black, and only Zygone's handle is left.** KWin crashed and came back, but
+`plasmashell` ended with it, and nothing starts it again. As root in the container: `systemctl restart zygone-plasma`,
+or `zygone-plasma-mobile`.
+
 **A desktop is not shown, and the log says `refused pid N: its PID namespace A is not the one shown, B`.**
 Another guest's desktop has the screen, and one is shown at a time. The phone and its chroots count as one
 guest, so Clawd is refused while a container's desktop is shown, and the other way round. Log out of the shown

@@ -21,9 +21,9 @@ person, "pixels" means a checked screenshot. The guest settings behind these run
 | Phosh 0.46 (phoc on wlroots 0.18.2), drawn by the GPU | | | | used by hand | |
 | Hyprland 0.57.2 on Arch Linux, Android's UI on | | | on Mali through PanVK and Zink, the wheel too: pixels. It asks for no touch, so fingers need [touchpad mode](INPUT.md#the-touchscreen-as-a-touchpad) | | |
 | Sound during a takeover, from PulseAudio | heard | | heard | heard | |
-| Sound from PipeWire, the desktop as root | played | | | | |
+| Sound from PipeWire | played, the desktop as root and as a user | | | | |
 | [A desktop that is not root](DESKTOPS.md#a-desktop-that-is-not-root), Debian 13, with sound | XFCE, Plasma and Plasma Mobile in an unprivileged container, VirGL from the user's programs | | | XFCE in a privileged container, on Turnip | |
-| A crashed desktop [started again](DESKTOPS.md#the-units) | Plasma, its start program killed | | | XFCE as root, its session or Xwayland killed; given up when it failed at every start | |
+| A crashed desktop [started again](DESKTOPS.md#the-units) | Plasma, Plasma Mobile and XFCE as a user, the start program or Xwayland killed; Plasma Mobile given up after 5 restarts | | | XFCE as root, its session or Xwayland killed; given up when it failed at every start | |
 | A container that boots after Android is gone: XFCE, NetworkManager joins Wi-Fi, Docker starts | pixels, used by hand | | pixels, used by hand | | |
 | A plain chroot, Alpine 3.25.1: foot, weston 16 with its desktop shell, a VirGL program in it | | | | pixels | |
 | OpenGL through [VirGL](gpu/virgl/README.md), Zygone's own server: XFCE, Wayland programs, a takeover | pixels, `virgl (Mali-G57 MC2)` | pixels, `virgl (Adreno (TM) 505)`, 32-bit server, single programs | pixels, `virgl (Mali-G76)`, single programs | pixels, `virgl (Adreno (TM) 610)`, single programs and inside Plasma Mobile | |
@@ -34,9 +34,8 @@ person, "pixels" means a checked screenshot. The guest settings behind these run
 Zygone's GPU now draws memory the mapper refuses into pictures of its own. That way was checked on the M14
 forced into it, not on the F6.
 
-Not tested anywhere: Android 10 and 11, the older HIDL lights service, PipeWire for a desktop that is not root,
-Plasma Mobile started again after a crash, and any phone that is not a Samsung in our own hands: the POCO F6 is its
-owner's.
+Not tested anywhere: Android 10 and 11, the older HIDL lights service, and any phone that is not a Samsung in
+our own hands: the POCO F6 is its owner's.
 
 ## Dragging a window
 

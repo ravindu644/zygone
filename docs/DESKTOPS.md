@@ -71,7 +71,8 @@ When a desktop ends:
 - **A logout** gives the phone back to Android, and the desktop stays down until the container restarts.
 - **A crash** starts it again. If it crashes at every start, systemd
   [gives up](TROUBLESHOOTING.md#the-screen).
-- **Plasma and Plasma Mobile** restart a crashed KWin themselves. A session that ends by itself counts as a logout.
+- **Plasma and Plasma Mobile** restart a crashed KWin themselves, but the screen
+  [stays black](TROUBLESHOOTING.md#the-screen). A session that ends by itself counts as a logout.
 
 After you change a unit or add a [GPU](GPU.md) drop-in, run `systemctl daemon-reload` and restart the desktop's
 service.

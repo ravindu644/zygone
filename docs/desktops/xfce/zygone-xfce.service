@@ -25,6 +25,8 @@ TimeoutStopSec=3
 # until the limit.
 ExecCondition=/usr/bin/test -e /run/zygone/wayland-0
 Restart=on-failure
+# A program that ignores the end of the session for TimeoutStopSec= makes a log out a failure too. The 0 still counts.
+RestartPreventExitStatus=0
 
 [Install]
 WantedBy=multi-user.target
