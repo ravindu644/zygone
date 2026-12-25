@@ -1220,6 +1220,9 @@ int session_daemon(bool foreground) {
   if (oom >= 0)
     close(oom);
   if (!foreground) {
+    /* A crash that restarted the phone is in the last daemon's log. */
+    if (rename(LOG, LOG ".old") < 0 && errno != ENOENT)
+      perror("warning: the last log is not kept");
     const int log = open(LOG, LOG_FLAGS, 0600);
     const int null = open("/dev/null", O_RDWR | O_CLOEXEC);
     dup2(null, STDIN_FILENO);
