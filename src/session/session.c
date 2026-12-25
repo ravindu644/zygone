@@ -358,7 +358,7 @@ static void remove_files(void) {
   clear(HOST_VIRGL);
   clear(HOST_SPEAKER);
   clear(HOST_CONTROL);
-  clear(HOST_ENV);
+  clear(HOST_DIR "/env"); /* up to 1.5.0, and the folder outlives an update */
 }
 
 static bool files_failed(struct guest_fds *fds, const char *what) {
@@ -382,14 +382,10 @@ static int listening(const char *path) {
   return -1;
 }
 
-/* The sockets, the pipes and the env file, in Zygone's own folder, which a
- * container gets with a bind mount. The screen's gets its name last, so a
- * desktop that starts the moment it appears finds it listening, and the rest
- * there. */
+/* The sockets and the pipes, in Zygone's own folder, which a container gets
+ * with a bind mount. The screen's gets its name last, so a desktop that starts
+ * the moment it appears finds it listening, and the rest there. */
 static bool fill_folder(struct guest_fds *fds) {
-  static const char env[] =
-      "# Written by zygone: where the guest finds the screen.\n"
-      "export WAYLAND_DISPLAY=" GUEST_SOCKET "\n";
   *fds = (struct guest_fds){-1, -1, -1, -1};
   mkdir(ZG_DIR, 0755);
   if (mkdir(HOST_DIR, 0755) < 0 && errno != EEXIST)
@@ -421,8 +417,7 @@ static bool fill_folder(struct guest_fds *fds) {
           : -1;
   if (fds->control < 0)
     return files_failed(fds, HOST_CONTROL);
-  if (!write_file(HOST_ENV, env, sizeof(env) - 1, 0644) ||
-      rename(HOST_FRESH, HOST_SOCKET) < 0)
+  if (rename(HOST_FRESH, HOST_SOCKET) < 0)
     return files_failed(fds, HOST_SOCKET);
   return true;
 }

@@ -109,9 +109,9 @@ gets the folder with a bind mount. All of it is in `src/session/session.c`, unle
   first.
 - **The folder** is `/data/local/zygone/guest` (`HOST_DIR` in `src/include/guest_files.h`), `0755`, made once
   and never removed by the daemon. In it: `wayland-0` and `virgl` (`0666`), the pipes `speaker` (`0666`) and `control`
-  (`0622`), and `env`, which names the socket by the guest's path, `/run/zygone/wayland-0`. The socket is bound
-  as `.wayland-0`, listened on, and renamed last, after the pipes and `env` (`make_files()`), so a desktop's
-  path unit that fires on it finds everything. A clean stop removes the five files and keeps the folder.
+  (`0622`). The socket is bound
+  as `.wayland-0`, listened on, and renamed last, after the others (`make_files()`), so a desktop's
+  path unit that fires on it finds everything. A clean stop removes the four files and keeps the folder.
   The modes let a container's own users in. On the phone, SELinux keeps everyone but root out: the folder is
   `system_data_file`, and on the Galaxy S10 (enforcing, 22 December 2026) `adb shell`'s `u:r:shell:s0` was
   refused even a `stat` of the socket.

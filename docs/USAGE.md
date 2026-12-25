@@ -90,7 +90,7 @@ connects.
 
 The module runs it at every boot ([Getting started](INSTALL.md#the-daemon-at-boot)). Run it by hand after
 `/data/local/zygone/bin/zygone stop`. It makes `/data/local/zygone/guest` if needed, and in it the pipes
-`speaker` and `control`, the socket `virgl`, the file `env`, and last the socket `wayland-0`, so a desktop that starts the moment
+`speaker` and `control`, the socket `virgl`, and last the socket `wayland-0`, so a desktop that starts the moment
 the socket appears finds everything. Without `-f` it prints `running, pid N, log in /data/local/zygone/log`
 and returns 0, or why it failed and 1. The log starts empty each time.
 
@@ -207,12 +207,11 @@ In `/data/local/zygone`:
 | `rotation` | Android's own auto-rotate setting, while Zygone holds it. |
 | `zygone.jar`, `libzygone.so`, `virgl-server` | The screen process and the VirGL server, unpacked at each start of the daemon and removed at its end. |
 
-In `/data/local/zygone/guest`, seen in the container as `/run/zygone`:
+In `/data/local/zygone/guest`, seen in the container as `/run/zygone`, the recommended place to bind it:
 
 | File | What it is |
 |---|---|
-| `wayland-0` | The Wayland socket. Any user of the guest may connect. |
-| `env` | A shell file: `export WAYLAND_DISPLAY=/run/zygone/wayland-0`. |
+| `wayland-0` | The Wayland socket. Any user of the guest may connect, with `WAYLAND_DISPLAY=/run/zygone/wayland-0`, or its path where you bound the folder. |
 | `speaker` | A pipe for sound. See [Sound](SOUND.md). |
 | `virgl` | The socket of the VirGL server. See [GPU](GPU.md). |
 | `control` | A pipe for settings. See [From inside the guest](#from-inside-the-guest). |

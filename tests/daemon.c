@@ -275,8 +275,11 @@ static bool folder_in_the_way(void) {
   static const struct {
     const char *path;
     mode_t mode;
-  } files[] = {{HOST_DIR, 0755},     {HOST_SOCKET, 0666},  {HOST_VIRGL, 0666},
-               {HOST_SPEAKER, 0666}, {HOST_CONTROL, 0622}, {HOST_ENV, 0644}};
+  } files[] = {{HOST_DIR, 0755},
+               {HOST_SOCKET, 0666},
+               {HOST_VIRGL, 0666},
+               {HOST_SPEAKER, 0666},
+               {HOST_CONTROL, 0622}};
   struct guest_fds fds;
   struct stat st;
   remove_files();
@@ -284,7 +287,8 @@ static bool folder_in_the_way(void) {
   if (mkdir(HOST_DIR, 0755) < 0 && errno != EEXIST)
     return false;
   if (mkdir(HOST_SPEAKER, 0755) < 0 || mkdir(HOST_SPEAKER "/x", 0755) < 0 ||
-      !make_files(&fds))
+      !write_file(HOST_DIR "/env", "", 0, 0644) || !make_files(&fds) ||
+      access(HOST_DIR "/env", F_OK) == 0)
     return false;
   for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++)
     if (stat(files[i].path, &st) < 0 || (st.st_mode & 0777) != files[i].mode)
