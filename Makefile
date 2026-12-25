@@ -237,7 +237,7 @@ VUTIL := $(VIRGL)/src/gallium/auxiliary/util
 # Of its own: wayland has a config.h too
 VGEN := $(GEN)/virgl
 VIRGL_GEN := $(addprefix $(VGEN)/,config.h virgl-version.h u_format_gen.h u_format_table.c vrend_winsys.c vrend_formats.c \
-	dispatch_common.c epoxy/gl_generated.h epoxy/egl_generated.h gl_generated_dispatch.c egl_generated_dispatch.c)
+	vrend_renderer.c dispatch_common.c epoxy/gl_generated.h epoxy/egl_generated.h gl_generated_dispatch.c egl_generated_dispatch.c)
 .SECONDARY: $(VIRGL_GEN)
 
 $(VGEN)/config.h: src/include/virgl_config.h | $(VGEN)/epoxy
@@ -258,6 +258,11 @@ $(VGEN)/vrend_winsys.c: $(VIRGL)/src/vrend/vrend_winsys.c | $(VGEN)/epoxy
 $(VGEN)/vrend_formats.c: $(VIRGL)/src/vrend/vrend_formats.c | $(VGEN)/epoxy
 	@grep -c '^  add_formats(gles_bit10_formats);$$' $< | grep -qx 1 || { echo "$@: virglrenderer changed"; false; }
 	sed '/^  add_formats(gles_bit10_formats);$$/d' $< > $@
+# Where OpenGL ES has dual-source blending it asks for that in every fragment shader, and Adreno then links none that
+# has more than one output, which is any with gl_FragColor. Mali has no such extension, and draws without it.
+$(VGEN)/vrend_renderer.c: $(VIRGL)/src/vrend/vrend_renderer.c | $(VGEN)/epoxy
+	@grep -c '"GL_ARB_blend_func_extended", "GL_EXT_blend_func_extended" ),$$' $< | grep -qx 1 || { echo "$@: virglrenderer changed"; false; }
+	sed 's/"GL_ARB_blend_func_extended", "GL_EXT_blend_func_extended" ),$$/"GL_ARB_blend_func_extended" ),/' $< > $@
 # The driver's libraries by a variable, for src/virgl/server.c to take Android's ANGLE. Four lines, one of them for
 # macOS.
 $(VGEN)/dispatch_common.c: $(EPOXY)/src/dispatch_common.c | $(VGEN)/epoxy
@@ -272,7 +277,7 @@ $(VGEN)/epoxy:
 	mkdir -p $@
 
 VIRGL_SRCS := $(addprefix $(VIRGL)/src/,virgl_context.c virgl_fence.c virgl_resource.c virgl_util.c virglrenderer.c) \
-	$(addprefix $(VIRGL)/src/vrend/,iov.c vrend_blitter.c vrend_debug.c vrend_decode.c vrend_object.c vrend_renderer.c \
+	$(addprefix $(VIRGL)/src/vrend/,iov.c vrend_blitter.c vrend_debug.c vrend_decode.c vrend_object.c \
 	vrend_shader.c vrend_tweaks.c vrend_winsys_egl.c) \
 	$(addprefix $(VIRGL)/src/gallium/auxiliary/,cso_cache/cso_cache.c cso_cache/cso_hash.c tgsi/tgsi_build.c tgsi/tgsi_dump.c \
 	tgsi/tgsi_info.c tgsi/tgsi_iterate.c tgsi/tgsi_parse.c tgsi/tgsi_sanity.c tgsi/tgsi_scan.c tgsi/tgsi_strings.c \

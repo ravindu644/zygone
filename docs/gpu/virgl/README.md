@@ -1,8 +1,8 @@
 # VirGL
 
 OpenGL on the phone's GPU with stock Mesa. The program in the container sends its OpenGL to Zygone, whose server draws
-it with the phone's own driver, so it needs nothing special of the kernel. Seen on a Mali-G57, not
-tried on an Adreno yet.
+it with the phone's own driver, so it needs nothing special of the kernel. Seen on a Mali-G57, a Mali-G76 and an
+Adreno 505.
 
 Nothing to install or switch on: the server is part of Zygone, and starts with it. The container needs no GPU device,
 so Droidspaces' [GPU Access](https://github.com/ravindu644/Droidspaces-OSS/blob/main/Documentation/Features.md#gpu-access)
@@ -36,7 +36,7 @@ GALLIUM_DRIVER=virpipe VTEST_SOCKET_NAME=/run/zygone/virgl PROGRAM
 - **It is for 3D.** Each finished picture is copied back to the container, so simple drawing can be faster on the CPU: one
   full-screen `es2gears_wayland` ran at 48 to 50 fps on VirGL and at 68 to 90 on the CPU. Heavy scenes gain, `refract`
   in `glmark2` from 8 to 49 fps. The numbers are in [Devices](../../DEVICES.md#the-guests-gpu-is-the-guests-business).
-- **It is OpenGL 2.1 and OpenGL ES 3.1.** There is no Vulkan.
+- **It is OpenGL 2.1, and OpenGL ES 3.1 or 3.2.** There is no Vulkan.
 - **Not together with `LIBGL_ALWAYS_SOFTWARE=1`,** which asks Mesa for the CPU.
 - **A program ends with `lost connection to rendering server`** when its server is gone. Mesa has no way back to the CPU
   then. See `/data/local/zygone/log` on the phone, and `logcat -s zygone`.

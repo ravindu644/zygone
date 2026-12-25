@@ -39,7 +39,7 @@ ls /dev | grep -E 'kgsl|mali|pvr'
 |---|---|
 | Adreno (`kgsl-3d0`) | [Turnip](gpu/turnip/README.md): lfdevs' Mesa, any desktop on the GPU. |
 | Mali (`mali0`) | [Mali, natively](gpu/mali/README.md): a Mesa fork and a patched kernel. Advanced. |
-| Any | [VirGL](gpu/virgl/README.md): stock Mesa, for XFCE and single programs, not for Plasma itself. Seen on a Mali so far. |
+| Any | [VirGL](gpu/virgl/README.md): stock Mesa, for XFCE and single programs, not for Plasma itself. Seen on Mali and on an old Adreno. |
 
 ## No GPU setup
 
