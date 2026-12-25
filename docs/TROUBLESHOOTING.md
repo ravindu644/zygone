@@ -207,6 +207,46 @@ it back. The cause is in [findings.md](../findings.md).
 **`adb` says "device not found" right after Android's UI came back.** Android sets up USB again when it
 starts, and adb drops once. Try again a moment later.
 
+## Report a bug
+
+Make it happen again, and right after it paste this into a root shell on the phone (`su` in Termux, or `adb shell`
+and then `su`). If the phone restarted by itself, paste it as soon as it is back.
+
+```
+D=/sdcard/zygone-report; Z=/data/local/zygone; rm -rf $D; mkdir -p $D
+TAGS="zygone:V SurfaceFlinger:I GraphicBufferMapper:I SDM:I AndroidRuntime:E DEBUG:V *:S"
+$Z/bin/zygone check > $D/check.txt 2>&1
+$Z/bin/zygone status > $D/status.txt 2>&1
+for f in $Z/log* $Z/boot.log $Z/boot.err; do [ -f $f ] && cp $f $D/; done
+logcat -d -b main,system,crash $TAGS > $D/logcat.txt 2>&1
+logcat -L -d $TAGS > $D/logcat-before-reboot.txt 2>&1
+getprop | grep -E "boot.?reason|fingerprint|ro.board.platform|ro.hardware" > $D/props.txt
+for f in $(grep -lE ">>> .*(surfaceflinger|zygone|app_process)" /data/tombstones/tombstone_?? 2>/dev/null); do cp $f $D/; done
+for f in /sys/fs/pstore/console-ramoops*; do
+  [ -f $f ] && sed -E "s/serialno=[^ ]*/serialno=removed/g; s/([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}/MAC/g" $f > $D/${f##*/}.txt
+done
+tar -czf $D.tar.gz -C /sdcard zygone-report && rm -r $D && ls -l $D.tar.gz
+```
+
+It leaves one file on the phone, `zygone-report.tar.gz` in the internal storage. Serial numbers and MAC addresses are
+taken out of the kernel's messages. Attach it to a
+[bug report](https://github.com/ravindu644/zygone/issues/new/choose). Issues are public, so look through it first.
+
+### The phone's graphics libraries
+
+Only when we ask for them, for a phone that refuses the guest's memory. In a root shell:
+
+```
+D=/sdcard/zygone-gralloc; rm -rf $D; mkdir -p $D
+for f in $(find /vendor/lib /vendor/lib64 /vendor/bin/hw /vendor/etc/vintf -type f 2>/dev/null | grep -iE "gralloc|mapper|allocator|graphicbuffer"); do
+  mkdir -p $D${f%/*} && cp $f $D$f
+done
+getprop | grep -E "fingerprint|ro.board.platform|ro.hardware" > $D/props.txt
+tar -czf $D.tar.gz -C /sdcard zygone-gralloc && rm -r $D && ls -l $D.tar.gz
+```
+
+They are the phone maker's files, so do not attach them to the issue. We say there where to send them.
+
 ---
 
 Previous: [Command line reference](USAGE.md) | Next: [Devices](DEVICES.md)

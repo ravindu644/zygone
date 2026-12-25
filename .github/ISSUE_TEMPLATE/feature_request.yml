@@ -1,0 +1,32 @@
+name: Feature request
+description: Something Zygone should do
+title: "[Feature]: "
+labels: [enhancement]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **In English, one idea per issue.** Zygone never starts, names or patches a desktop: a setting or a fix for one belongs to that desktop. What is already planned is in the [roadmap](https://github.com/ravindu644/zygone/blob/main/ROADMAP.md).
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What can you not do today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should Zygone do?
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: read
+    attributes:
+      label: Before you send it
+      options:
+        - label: It is not in the roadmap, nor in the open and closed issues.
+          required: true

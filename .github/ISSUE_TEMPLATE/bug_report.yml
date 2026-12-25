@@ -1,0 +1,112 @@
+name: Bug report
+description: Something in Zygone does not work
+title: "[Bug]: "
+labels: [bug]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **In English, one problem per issue.** "It does not work" without logs cannot be fixed, and gets closed.
+
+        Before you write:
+        1. Update to the [latest release](https://github.com/ravindu644/zygone/releases/latest) and see if it still happens.
+        2. Look for your symptom in [Troubleshooting](https://github.com/ravindu644/zygone/blob/main/docs/TROUBLESHOOTING.md).
+        3. Make it happen again, then [collect the logs](https://github.com/ravindu644/zygone/blob/main/docs/TROUBLESHOOTING.md#report-a-bug) right after. It is one paste in a root shell.
+
+  - type: input
+    id: version
+    attributes:
+      label: Zygone version
+      description: The first line of `/data/local/zygone/bin/zygone check`.
+      placeholder: v1.6.0
+    validations:
+      required: true
+
+  - type: input
+    id: phone
+    attributes:
+      label: Phone, Android version and ROM
+      placeholder: Galaxy A16 5G (SM-A166P), Android 15, stock One UI 7
+    validations:
+      required: true
+
+  - type: input
+    id: root
+    attributes:
+      label: Root and kernel
+      description: The root manager and its version, and whether the kernel is the stock one.
+      placeholder: KernelSU 3.0.0, stock kernel
+    validations:
+      required: true
+
+  - type: input
+    id: guest
+    attributes:
+      label: Container and desktop
+      description: The distro, the desktop, and how it draws (Turnip, PanVK, VirGL, the CPU).
+      placeholder: Droidspaces 7.6.0, Debian 13, Plasma 6.3.6, Turnip
+    validations:
+      required: true
+
+  - type: dropdown
+    id: clawd
+    attributes:
+      label: Does Clawd show?
+      description: Run `/data/local/zygone/bin/zygone clawd` with no desktop shown. It tells a problem of Zygone's from one of the desktop's.
+      options:
+        - "Yes, it shows and moves"
+        - "It shows, but something is wrong with it"
+        - "No, nothing shows"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: When does it happen?
+      options:
+        - With Android running (no takeover)
+        - In a takeover
+        - Both
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what should happen instead?
+      description: A photo or a video of the screen helps. If the phone hung or restarted by itself, say so.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen
+      placeholder: |
+        1. Start the container, the desktop shows
+        2. Hold Volume Down
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Drag `zygone-report.tar.gz` in here, from [collect the logs](https://github.com/ravindu644/zygone/blob/main/docs/TROUBLESHOOTING.md#report-a-bug). This page is public, so look through it first.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: read
+    attributes:
+      label: Before you send it
+      options:
+        - label: It happens on the latest release.
+          required: true
+        - label: I looked through Troubleshooting and the open and closed issues.
+          required: true
+        - label: The logs are attached, and were collected right after it happened.
+          required: true
