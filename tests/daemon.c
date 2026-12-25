@@ -33,10 +33,13 @@ static int make_pipe(const char *path, mode_t mode) {
 }
 #define mkfifo make_pipe
 
-/* app_process is one of the things only a phone has: see exec_java() below. */
+/* app_process is one of the things only a phone has: see exec_java() below. To
+ * become another user takes root. */
 #define exec_java exec_real_java
+#define become real_become
 #include "../src/core/proc.c"
 #undef exec_java
+#undef become
 
 /* A client that ends right after its namespace was read. */
 static pid_t dying;
@@ -50,12 +53,15 @@ static bool admits(struct owner *owner, pid_t pid, bool ours) {
 }
 #define owner_admit admits
 #include "../src/session/session.c"
+#include "../src/session/virgl.c"
 
 #include <sys/mman.h>
 
 /* What only a phone has. */
 #pragma GCC diagnostic ignored "-Wunused-parameter"
-const char *const PAYLOAD_JAR = "", *const PAYLOAD_LIB = "";
+const char *const PAYLOAD_JAR = "", *const PAYLOAD_LIB = "",
+                  *const PAYLOAD_VIRGL = "./virgl-server";
+bool become(uid_t id, const gid_t *groups, size_t count) { return true; }
 bool payload_unpack(void) { return true; }
 bool check_ready(bool screen) { return true; }
 void cli_error(const char *format, ...) {}
@@ -269,11 +275,8 @@ static bool folder_in_the_way(void) {
   static const struct {
     const char *path;
     mode_t mode;
-  } files[] = {{HOST_DIR, 0755},
-               {HOST_SOCKET, 0666},
-               {HOST_SPEAKER, 0666},
-               {HOST_CONTROL, 0622},
-               {HOST_ENV, 0644}};
+  } files[] = {{HOST_DIR, 0755},     {HOST_SOCKET, 0666},  {HOST_VIRGL, 0666},
+               {HOST_SPEAKER, 0666}, {HOST_CONTROL, 0622}, {HOST_ENV, 0644}};
   struct guest_fds fds;
   struct stat st;
   remove_files();
@@ -353,6 +356,85 @@ static bool borrows(void) {
          st.st_rdev == makedev(1, 5);
 }
 
+/* VirGL, whose server here gives back what it hears. */
+static bool echoing(struct daemon *d) {
+  static const char script[] = "#!/bin/sh\n[ \"$1\" = angle ] || exit 1\n"
+                               "[ \"$2\" ] && exec echo ANGLE\n"
+                               "exec cat <&3 >&3\n";
+  *d = (struct daemon){.splash = -1, .init = -1, .signal_fd = -1};
+  return write_file(PAYLOAD_VIRGL, script, sizeof(script) - 1, 0755) &&
+         make_files(&d->guest);
+}
+
+static int program(void) {
+  const struct sockaddr_un address = {.sun_family = AF_UNIX,
+                                      .sun_path = HOST_VIRGL};
+  const int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  if (connect(fd, (const struct sockaddr *)&address, sizeof(address)) < 0)
+    perror("connect");
+  return fd;
+}
+
+static bool served(int fd, int ms) {
+  struct pollfd answer = {.fd = fd, .events = POLLIN};
+  char byte;
+  send(fd, "x", 1, MSG_NOSIGNAL);
+  return poll(&answer, 1, ms) == 1 && recv(fd, &byte, 1, 0) == 1;
+}
+
+/* Its server ended, after what it still had to say. */
+static bool hung_up(int fd) {
+  struct pollfd end = {.fd = fd, .events = POLLIN};
+  char bytes[64];
+  while (poll(&end, 1, 5000) == 1)
+    if (recv(fd, bytes, sizeof(bytes), 0) <= 0)
+      return true;
+  return false;
+}
+
+static bool one_too_many(void) {
+  struct daemon d;
+  int programs[SERVERS + 1];
+  if (!echoing(&d))
+    return false;
+  d.virgl = virgl_start(d.guest.virgl, false, &d.virgl_alive);
+  for (int i = 0; i < 40; i++) /* these leave at once */
+    close(program());
+  const int silent = program();
+  for (int i = 1; i < SERVERS; i++)
+    if (!served(programs[i] = program(), 10000))
+      return false;
+  const int next = program();
+  if (served(next, 500))
+    return false;
+  close(silent);
+  if (!served(next, 10000))
+    return false;
+  end_child(d.virgl); /* `zygone stop`, with programs that draw */
+  return hung_up(next) && hung_up(programs[1]);
+}
+
+/* The daemon waits for a desktop, for as long as it takes. */
+static bool virgl_again(void) {
+  struct daemon d;
+  if (!echoing(&d))
+    return false;
+  const pid_t daemon = fork();
+  if (daemon == 0) {
+    d.virgl = virgl_start(d.guest.virgl, false, &d.virgl_alive);
+    *said = d.virgl;
+    _exit(serve(&d));
+  }
+  const int before = program();
+  if (!served(before, 10000))
+    return false;
+  kill(*said, SIGKILL);
+  if (!hung_up(before))
+    return false;
+  const int after = program();
+  return served(after, 10000) && kill(daemon, 0) == 0;
+}
+
 static const struct {
   const char *name;
   bool (*passes)(void);
@@ -374,6 +456,10 @@ static const struct {
      time_to_restart},
     {"400 clients at its start wait for it, and none is lost", crowd},
     {"a client's file of a device is found, and no other is taken", borrows},
+    {"one program more than VirGL has servers waits, and all end with it",
+     one_too_many},
+    {"VirGL's process is killed: its servers go, and the next one serves",
+     virgl_again},
 };
 
 int main(int argc, char **argv) {

@@ -14,6 +14,7 @@
 #define HOST_DIR "/data/local/zygone/guest"
 #define HOST_SOCKET HOST_DIR "/wayland-0"
 #define HOST_FRESH HOST_DIR "/.wayland-0" /* the socket, until it is ready */
+#define HOST_VIRGL HOST_DIR "/virgl"      /* Mesa's VTEST_SOCKET_NAME */
 #define HOST_SPEAKER HOST_DIR "/speaker"
 #define HOST_CONTROL HOST_DIR "/control" /* settings, a line each */
 #define HOST_ENV HOST_DIR "/env"

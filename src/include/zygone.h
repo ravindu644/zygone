@@ -42,6 +42,8 @@ void leave_app_groups(void);
 void end_child(pid_t pid); /* asks, and after 2 seconds no longer does */
 /* Waits up to tenths of a second for it to end by itself. */
 bool wait_child(pid_t pid, int tenths);
+/* Root becomes that user, with these groups and no others. */
+bool become(uid_t id, const gid_t *groups, size_t count);
 /* In a child: becomes the system user, with only the first fds open, and runs a
  * class of our jar. SurfaceFlinger and servicemanager accept that user without
  * asking system_server, which may be gone. Does not return. */
@@ -53,7 +55,7 @@ extern const char *const PAYLOAD_JAR, *const PAYLOAD_LIB, *const PAYLOAD_VIRGL;
 
 /* What a guest finds in Zygone's folder, as the daemon has it open. */
 struct guest_fds {
-  int listen, speaker, control;
+  int listen, virgl, speaker, control;
 };
 
 /* target/container.c: the Droidspaces containers a takeover boots. */
@@ -162,8 +164,18 @@ struct pressed {
 struct pressed input_pressed(struct input *input,
                              int index); /* reads what is there */
 
+/* session/virgl.c */
+/* Starts the process that gives each program on the socket a server. *alive
+ * can be read when it is gone. again: it was, a moment ago. -1 if it did not
+ * start. */
+pid_t virgl_start(int listen, bool again, int *alive);
+/* The driver VirGL draws with, "gles", the phone's own, or "angle", Android's
+ * OpenGL ES on Vulkan, and the GPU's name. NULL if neither starts. */
+const char *virgl_driver(char *gpu, size_t size);
+
 /* session/session.c */
-int session_daemon(bool foreground);         /* makes the files, and serves */
+void trim_log(void);                 /* begins it again when it is full */
+int session_daemon(bool foreground); /* makes the files, and serves */
 int session_takeover(const char *container); /* NULL: whatever connects */
 int session_clawd(int seconds);              /* a client of the daemon */
 int session_stop(void);

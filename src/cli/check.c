@@ -149,6 +149,11 @@ int check(void) {
         access("/data/local/Droidspaces/bin/droidspaces", X_OK) == 0
             ? "installed"
             : "not found");
+  /* What the daemon unpacked: reading only, this makes no file. */
+  about("VirGL", access(PAYLOAD_VIRGL, X_OK) < 0 ? "the daemon does not run"
+                 : virgl_driver(out, sizeof(out))
+                     ? out
+                     : "no OpenGL ES driver starts, see logcat");
 
   printf("\n" C_BOLD "Summary:" C_RESET "\n\n");
   if (missing)

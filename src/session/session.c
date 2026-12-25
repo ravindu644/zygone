@@ -87,7 +87,7 @@ static bool logging; /* standard output is LOG */
 
 /* The screen process writes there too, so the file is looked at, not what we
  * write. */
-static void trim_log(void) {
+void trim_log(void) {
   struct stat st;
   if (logging && fstat(STDOUT_FILENO, &st) == 0 && st.st_size > LOG_MOST &&
       ftruncate(STDOUT_FILENO, 0) == 0)
@@ -312,6 +312,8 @@ struct daemon {
   struct guest_fds guest; /* the socket and the pipes, in HOST_DIR */
   int signal_fd;
   struct owner owner; /* the guest whose desktop is shown */
+  pid_t virgl;        /* the VirGL process, 0 before it is started */
+  int virgl_alive;    /* can be read when that is gone */
   pid_t splash;       /* Clawd while a container boots, a client of our own */
   bool taken;         /* a takeover runs: Android's UI is stopped */
   struct booted booted;
@@ -328,6 +330,8 @@ struct daemon {
 static void close_files(const struct guest_fds *fds) {
   if (fds->listen >= 0)
     close(fds->listen);
+  if (fds->virgl >= 0)
+    close(fds->virgl);
   if (fds->speaker >= 0)
     close(fds->speaker);
   if (fds->control >= 0)
@@ -351,6 +355,7 @@ static void clear(const char *path) {
 static void remove_files(void) {
   clear(HOST_SOCKET);
   clear(HOST_FRESH);
+  clear(HOST_VIRGL);
   clear(HOST_SPEAKER);
   clear(HOST_CONTROL);
   clear(HOST_ENV);
@@ -363,30 +368,41 @@ static bool files_failed(struct guest_fds *fds, const char *what) {
   return false;
 }
 
-/* The socket, the pipes and the env file, in Zygone's own folder, which a
- * container gets with a bind mount. The socket gets its name last, so a desktop
- * that starts the moment it appears finds it listening, and the rest there. */
+/* Any user of the guest may connect, like the one person in front of the
+ * screen. */
+static int listening(const char *path) {
+  struct sockaddr_un address = {.sun_family = AF_UNIX};
+  snprintf(address.sun_path, sizeof(address.sun_path), "%s", path);
+  const int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  if (fd < 0 ||
+      (bind(fd, (const struct sockaddr *)&address, sizeof(address)) == 0 &&
+       listen(fd, 16) == 0))
+    return fd;
+  close(fd);
+  return -1;
+}
+
+/* The sockets, the pipes and the env file, in Zygone's own folder, which a
+ * container gets with a bind mount. The screen's gets its name last, so a
+ * desktop that starts the moment it appears finds it listening, and the rest
+ * there. */
 static bool fill_folder(struct guest_fds *fds) {
   static const char env[] =
       "# Written by zygone: where the guest finds the screen.\n"
       "export WAYLAND_DISPLAY=" GUEST_SOCKET "\n";
-  const struct sockaddr_un address = {.sun_family = AF_UNIX,
-                                      .sun_path = HOST_FRESH};
-  *fds = (struct guest_fds){-1, -1, -1};
+  *fds = (struct guest_fds){-1, -1, -1, -1};
   mkdir(ZG_DIR, 0755);
   if (mkdir(HOST_DIR, 0755) < 0 && errno != EEXIST)
     return files_failed(fds, HOST_DIR);
   chmod(HOST_DIR, 0755);
   /* A socket left by a zygone that crashed would pass for this one. */
   remove_files();
-  fds->listen = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-  /* Any user of the guest may use the screen, like the one person in front of
-   * it. */
-  if (fds->listen < 0 ||
-      bind(fds->listen, (const struct sockaddr *)&address, sizeof(address)) <
-          0 ||
-      listen(fds->listen, 16) < 0)
+  fds->listen = listening(HOST_FRESH);
+  if (fds->listen < 0)
     return files_failed(fds, HOST_SOCKET);
+  fds->virgl = listening(HOST_VIRGL);
+  if (fds->virgl < 0)
+    return files_failed(fds, HOST_VIRGL);
   /* Open for writing too, or it would end whenever the guest closes it. */
   fds->speaker =
       mkfifo(HOST_SPEAKER, 0666) == 0
@@ -419,6 +435,20 @@ static bool make_files(struct guest_fds *fds) {
   const bool made = fill_folder(fds);
   umask(before);
   return made;
+}
+
+/* Starts the VirGL process again if it is gone. The socket stays open here, so
+ * a program that connects meanwhile waits for the new one. */
+static void keep_virgl(struct daemon *d) {
+  if (!d->virgl ||
+      (d->virgl > 0 && waitpid(d->virgl, NULL, WNOHANG) != d->virgl))
+    return;
+  if (d->virgl > 0) {
+    printf("virgl: process %d is gone, another one starts\n", (int)d->virgl);
+    close(d->virgl_alive);
+    d->virgl_alive = -1;
+  }
+  d->virgl = virgl_start(d->guest.virgl, true, &d->virgl_alive);
 }
 
 /* When that process began, in clock ticks after boot, 0 if it is gone: a
@@ -617,6 +647,7 @@ static enum end visit(struct daemon *d, int first) {
 
   for (bool done = false; !done;) {
     trim_log();
+    keep_virgl(d);
     const bool crowd = unread(pair[0]) > CROWD_BYTES;
     struct pollfd fds[4 + MAX_KEYS] = {
         {.fd = pair[0], .events = POLLIN},
@@ -1011,17 +1042,19 @@ static int serve(struct daemon *d) {
   long long idle_since = now_ms(), held_since = 0;
   for (bool stop = false; !stop;) {
     trim_log();
+    keep_virgl(d);
     /* While a takeover waits for its guest, nobody else reads the keys. */
     if (d->taken && keys.key_count == 0)
       input_open(&keys, false);
     if (!d->taken && keys.key_count)
       input_close(&keys);
-    struct pollfd fds[2 + MAX_KEYS] = {
+    struct pollfd fds[3 + MAX_KEYS] = {
         {.fd = d->guest.listen, .events = POLLIN},
-        {.fd = d->signal_fd, .events = POLLIN}};
+        {.fd = d->signal_fd, .events = POLLIN},
+        {.fd = d->virgl > 0 ? d->virgl_alive : -1}}; /* only that it ends */
     for (int i = 0; i < keys.key_count; i++)
-      fds[2 + i] = (struct pollfd){.fd = keys.keys[i], .events = POLLIN};
-    if (poll(fds, (nfds_t)(2 + keys.key_count), d->taken ? 1000 : -1) < 0 &&
+      fds[3 + i] = (struct pollfd){.fd = keys.keys[i], .events = POLLIN};
+    if (poll(fds, (nfds_t)(3 + keys.key_count), d->taken ? 1000 : -1) < 0 &&
         errno != EINTR)
       break;
     if (d->taken)
@@ -1029,7 +1062,7 @@ static int serve(struct daemon *d) {
     if (d->splash > 0 && waitpid(d->splash, NULL, WNOHANG) == d->splash)
       d->splash = -1;
     for (int i = 0; i < keys.key_count; i++) {
-      if (!fds[2 + i].revents)
+      if (!fds[3 + i].revents)
         continue;
       const struct pressed pressed = input_pressed(&keys, i);
       if (pressed.volume_down)
@@ -1201,11 +1234,15 @@ int session_daemon(bool foreground) {
   }
   printf("Zygone v" ZG_VERSION ", waiting for a desktop on " HOST_SOCKET
          ", which a container sees at " GUEST_SOCKET "\n");
+  d.virgl = virgl_start(d.guest.virgl, false, &d.virgl_alive);
   const int status = serve(&d);
+  if (d.virgl > 0)
+    end_child(d.virgl);
   close_files(&d.guest);
   remove_files();
   unlink(PAYLOAD_JAR);
   unlink(PAYLOAD_LIB);
+  unlink(PAYLOAD_VIRGL);
   if (!foreground)
     exit(status); /* the child: never back into `takeover` or `clawd` */
   return status;

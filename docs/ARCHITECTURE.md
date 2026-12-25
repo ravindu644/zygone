@@ -16,7 +16,9 @@ and lets the vendor do the hard part:
    them to the desktop as Wayland touch, or as a touchpad's pointer. Volume Down held gives everything back.
 3. **Sound.** The guest gets a pipe, `/run/zygone/speaker`. PulseAudio or PipeWire writes into it, and the
    server plays it through Android's AAudio.
-4. **Takeover.** A takeover stops `zygote`, and with it Android's apps and `system_server`. SurfaceFlinger
+4. **OpenGL, for a guest that asks for it.** Mesa in the guest sends its OpenGL to the socket `/run/zygone/virgl`,
+   and a server on the phone draws it with the phone's own driver.
+5. **Takeover.** A takeover stops `zygote`, and with it Android's apps and `system_server`. SurfaceFlinger
    and the composer keep running, so the panel stays the vendor's to drive.
 
 No app draws any of this. The companion app in `app/` only runs `zygone show`, for its icon and its Quick Settings
@@ -52,12 +54,14 @@ So the same file runs on every phone it was tried on, these among them ([Devices
 The vendor's composer service owns the display device, whether that is DRM or a framebuffer. SurfaceFlinger
 speaks to it in whatever version it has. Zygone stands where an app would, so it needs no code for either.
 
-## Two processes, and three more during a takeover
+## The processes
 
 | Process | Runs as | Does |
 |---|---|---|
 | `zygone daemon` | root | keeps the folder and the socket, lets each client in, takes over on request, grabs the touchscreen, watches Volume Down |
 | `zygone.Screen` in `app_process` | system (1000) | the layer, the Wayland server, the backlight. Only during a visit |
+| VirGL's process, also named `zygone daemon` | root | starts a server for each program on the `virgl` socket. See [below](#virgl) |
+| `zygone-virgl`, one for each program | 2980 to 2995, each its own | draws that program's OpenGL with the phone's driver, and ends with it |
 | the watcher | root | only exists during a takeover. Stops the container, empties the network and brings Android back if `zygone` dies |
 | the stand-in | system | only exists during a takeover. Answers for services that went with Android, so that nobody waits for them |
 | Clawd's start screen | root | the daemon's own child at a takeover's start, for up to 90 seconds. A client of the socket like any other |
@@ -104,10 +108,10 @@ gets the folder with a bind mount. All of it is in `src/session/session.c`, unle
   `sys.boot_completed` (`service.sh:91-94` of its boot module, at [`e7ccc295`](https://github.com/ravindu644/Droidspaces-OSS/commit/e7ccc295ac921849a316d877aafc070b511988ff)), so the files are always there
   first.
 - **The folder** is `/data/local/zygone/guest` (`HOST_DIR` in `src/include/guest_files.h`), `0755`, made once
-  and never removed by the daemon. In it: `wayland-0` (`0666`), the pipes `speaker` (`0666`) and `control`
+  and never removed by the daemon. In it: `wayland-0` and `virgl` (`0666`), the pipes `speaker` (`0666`) and `control`
   (`0622`), and `env`, which names the socket by the guest's path, `/run/zygone/wayland-0`. The socket is bound
   as `.wayland-0`, listened on, and renamed last, after the pipes and `env` (`make_files()`), so a desktop's
-  path unit that fires on it finds everything. A clean stop removes the four files and keeps the folder.
+  path unit that fires on it finds everything. A clean stop removes the five files and keeps the folder.
   The modes let a container's own users in. On the phone, SELinux keeps everyone but root out: the folder is
   `system_data_file`, and on the Galaxy S10 (enforcing, 22 December 2026) `adb shell`'s `u:r:shell:s0` was
   refused even a `stat` of the socket.
@@ -134,6 +138,29 @@ gets the folder with a bind mount. All of it is in `src/session/session.c`, unle
   (`server_add_client()`). `server_create()` with a listening fd of -1 means "clients come by fd";
   `tests/fake_panel.c` keeps its own socket.
 - **Sound** has no owner. The speaker is one pipe, and any guest with the folder may write into it.
+
+## VirGL
+
+Mesa's `virpipe` driver in the guest sends OpenGL commands over a socket, and
+[virglrenderer](https://gitlab.freedesktop.org/virgl/virglrenderer) draws them with OpenGL ES. Zygone builds its server
+for Android's own `libEGL.so` and `libGLESv2.so` (`src/virgl/server.c`), so the vendor's driver does the work and the
+guest needs no GPU device. The finished picture goes back into the guest's memory, and from there to the compositor
+like any other in shared memory.
+
+- **A process of its own takes the clients** (`src/session/virgl.c`). The daemon is busy for up to a minute in a
+  takeover, and Mesa ends a program that cannot reach its server. The daemon holds the socket open as well, so programs wait
+  in its queue while a process that died is started again.
+- **One server for each program,** so that one guest's program cannot crash or read another's. It has a user of its own, no groups, no
+  capabilities and `no_new_privs`, and the client is its descriptor 3. Root reads nothing that a guest sent.
+- **16 at most.** Each took 50 to 100 MB on the Galaxy A16. The next program waits until one ends, and the log says so.
+- **ANGLE by itself.** The first program has the phone's driver tried in a process of its own (`virgl_driver()`). When it
+  fails or crashes, every server takes the ANGLE that Android ships, OpenGL ES on the vendor's Vulkan, and the log
+  says so. A driver that starts and draws wrong is not noticed.
+- **Three lines of upstream's are changed** as it is built, each with its reason in the `Makefile`.
+- **The log** has each server's start and end. What virglrenderer itself says goes to logcat, tag `zygone`, as a guest
+  decides how much that is.
+
+Any guest with the folder may use it: like the speaker, it has no owner.
 
 ## A takeover, through the daemon
 

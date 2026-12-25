@@ -74,7 +74,7 @@ Reads only, and prints three groups, each line with a ✓ or a ✗ and, under a 
 |---|---|
 | **Must have** | `Android 10 or newer`, `SurfaceFlinger`, `app_process` (`/system/bin/app_process`), and `Screen size`, read with `wm size`. Without one of them Zygone does not start. |
 | **Recommended** | `Touchscreen and Volume Down`, `Android 12 or newer`, `Touch boost`, `uinput on Linux 4.5 or newer`, and `GPU floor` (see [Architecture](ARCHITECTURE.md#the-gpus-clock)). [Getting started](INSTALL.md#what-you-need) says what each one costs. |
-| **This phone** | The model, the kernel, whether the kernel's display side is `DRM` or `framebuffer`, how the backlight is set, and whether Droidspaces is installed in `/data/local/Droidspaces`. |
+| **This phone** | The model, the kernel, whether the kernel's display side is `DRM` or `framebuffer`, how the backlight is set, whether Droidspaces is installed in `/data/local/Droidspaces`, and the GPU that [VirGL](GPU.md) draws with, while the daemon runs. |
 
 `takeover` and `clawd` test the first three must-haves again, and stop with one line for each that is missing,
 such as `Zygone needs Android 10 or newer, and this is Android 9 (API 28)`. `daemon` tests Android's version
@@ -90,7 +90,7 @@ connects.
 
 The module runs it at every boot ([Getting started](INSTALL.md#the-daemon-at-boot)). Run it by hand after
 `/data/local/zygone/bin/zygone stop`. It makes `/data/local/zygone/guest` if needed, and in it the pipes
-`speaker` and `control`, the file `env`, and last the socket `wayland-0`, so a desktop that starts the moment
+`speaker` and `control`, the socket `virgl`, the file `env`, and last the socket `wayland-0`, so a desktop that starts the moment
 the socket appears finds everything. Without `-f` it prints `running, pid N, log in /data/local/zygone/log`
 and returns 0, or why it failed and 1. The log starts empty each time.
 
@@ -205,7 +205,7 @@ In `/data/local/zygone`:
 | `mouse`, `touchpad`, `turn`, `zoom` | What the `mouse`, `touchpad`, `rotate` and `scale` commands kept, or the menu or the guest's `control` pipe. |
 | `cutout`, `button` | "Use the camera area", and where the menu's bar was put. |
 | `rotation` | Android's own auto-rotate setting, while Zygone holds it. |
-| `zygone.jar`, `libzygone.so` | The screen process, unpacked at each start of the daemon and removed at its end. |
+| `zygone.jar`, `libzygone.so`, `virgl-server` | The screen process and the VirGL server, unpacked at each start of the daemon and removed at its end. |
 
 In `/data/local/zygone/guest`, seen in the container as `/run/zygone`:
 
@@ -214,6 +214,7 @@ In `/data/local/zygone/guest`, seen in the container as `/run/zygone`:
 | `wayland-0` | The Wayland socket. Any user of the guest may connect. |
 | `env` | A shell file: `export WAYLAND_DISPLAY=/run/zygone/wayland-0`. |
 | `speaker` | A pipe for sound. See [Sound](SOUND.md). |
+| `virgl` | The socket of the VirGL server. See [GPU](GPU.md). |
 | `control` | A pipe for settings. See [From inside the guest](#from-inside-the-guest). |
 
 ## Exit codes

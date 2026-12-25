@@ -304,7 +304,7 @@ $(foreach p,android64 android32,$(OUT)/$(p)/virgl/$(VIRGL)/src/mesa/util/os_misc
 # The zygone program, with the phone's side packed into it
 
 ZYGONE_SRCS := src/main.c src/cli/check.c src/cli/options.c src/core/proc.c src/core/payload.c src/target/container.c \
-	src/android/screen.c src/android/takeover.c src/android/floor.c src/input/input.c src/session/session.c src/session/owner.c src/clawd/clawd.c src/clawd/show.c src/clawd/splash.c
+	src/android/screen.c src/android/takeover.c src/android/floor.c src/input/input.c src/session/session.c src/session/virgl.c src/session/owner.c src/clawd/clawd.c src/clawd/show.c src/clawd/splash.c
 
 # A change of flags is not tracked, so a stamp that is written only when the commit changes makes
 # main.o, the one that prints GIT_REV, build again

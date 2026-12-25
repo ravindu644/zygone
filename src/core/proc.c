@@ -110,6 +110,11 @@ void end_child(pid_t pid) {
 #define AID_SYSTEM 1000
 #define AID_GRAPHICS 1003
 
+bool become(uid_t id, const gid_t *groups, size_t count) {
+  return setgroups(count, groups) == 0 && setresgid(id, id, id) == 0 &&
+         setresuid(id, id, id) == 0;
+}
+
 void exec_java(int fds, const char *const argv[]) {
   const char *all[24] = {"app_process", "/"};
   int i = 0;
@@ -125,9 +130,7 @@ void exec_java(int fds, const char *const argv[]) {
   sigprocmask(SIG_SETMASK, &none, NULL);
   setenv("CLASSPATH", PAYLOAD_JAR, 1);
   const gid_t groups[] = {AID_GRAPHICS};
-  if (setgroups(1, groups) < 0 ||
-      setresgid(AID_SYSTEM, AID_SYSTEM, AID_SYSTEM) < 0 ||
-      setresuid(AID_SYSTEM, AID_SYSTEM, AID_SYSTEM) < 0) {
+  if (!become(AID_SYSTEM, groups, 1)) {
     perror("become the system user");
     _exit(1);
   }
