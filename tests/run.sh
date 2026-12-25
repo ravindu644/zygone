@@ -40,6 +40,12 @@ check "Android's crash recovery: a mitigation in the last hour stops a takeover,
     sh -c 'javac -source 8 -target 8 -Xlint:-options -d "$1" java/zygone/Watchdog.java tests/WatchdogTest.java && java -cp "$1" WatchdogTest "$1"' - "$T"
 check "the module's description: why the daemon did not start, not a warning before it" tests/test_module.sh "$T"
 
+if "$BIN/virgl-server" gles check >"$T/gpu" 2>/dev/null; then
+    check "the VirGL server, on $(cat "$T/gpu"), against clients that lie" python3 tests/test_virgl.py "$BIN/virgl-server"
+else
+    echo "skip  the VirGL server: no EGL here that works without a screen"
+fi
+
 server
 check "Clawd runs" timeout 10 "$BIN/clawd" "$T/socket" 2
 check "Clawd's picture" python3 tests/test_clawd.py "$T/image" $W $H

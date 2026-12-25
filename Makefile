@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 OUT := output
+comma := ,
 NPROC := $(shell nproc 2>/dev/null || echo 4)
 # scripts/setup-debian.sh puts the SDK in /opt/android-sdk
 ANDROID_HOME ?= $(firstword $(wildcard $(HOME)/Android/Sdk /opt/android-sdk))
@@ -52,7 +53,8 @@ FLAGS_android64 = $(PIC_android64)
 FLAGS_android32 = $(PIC_android32)
 # What payload.c packs in
 FLAGS_static64 = -DZG_JAR='"$(OUT)/zygone.jar"' -DZG_LIB64='"$(OUT)/android64/libzygone.so"' \
-	-DZG_LIB32='"$(OUT)/android32/libzygone.so"'
+	-DZG_LIB32='"$(OUT)/android32/libzygone.so"' -DZG_VIRGL64='"$(OUT)/android64/virgl-server"' \
+	-DZG_VIRGL32='"$(OUT)/android32/virgl-server"'
 # Both libraries here too: a 64-bit kernel runs this program as well, under a 64-bit Android
 FLAGS_static32 = $(FLAGS_static64)
 
@@ -225,6 +227,80 @@ $(foreach p,android64 android32,$(eval $(call android_lib,$(p))))
 .PHONY: android
 android: $(OUT)/zygone.jar $(OUT)/android64/libzygone.so $(OUT)/android32/libzygone.so
 
+# The VirGL server, which draws a guest's OpenGL with the phone's driver: virglrenderer, and libepoxy, which
+# looks up the driver's functions. Both want meson, for what virgl_config.h says and three generated files.
+
+VIRGL := external/virglrenderer
+EPOXY := external/libepoxy
+VIRGL_VERSION := $(subst ., ,$(shell sed -n "s/^ *version: '\(.*\)',/\1/p" $(VIRGL)/meson.build))
+VUTIL := $(VIRGL)/src/gallium/auxiliary/util
+# Of its own: wayland has a config.h too
+VGEN := $(GEN)/virgl
+VIRGL_GEN := $(addprefix $(VGEN)/,config.h virgl-version.h u_format_gen.h u_format_table.c vrend_winsys.c vrend_formats.c \
+	dispatch_common.c epoxy/gl_generated.h epoxy/egl_generated.h gl_generated_dispatch.c egl_generated_dispatch.c)
+.SECONDARY: $(VIRGL_GEN)
+
+$(VGEN)/config.h: src/include/virgl_config.h | $(VGEN)/epoxy
+	cp $< $@
+$(VGEN)/virgl-version.h: $(VIRGL)/src/virgl-version.h.meson $(VIRGL)/meson.build | $(VGEN)/epoxy
+	sed -e 's/@VIRGL_MAJOR_VERSION@/$(word 1,$(VIRGL_VERSION))/' -e 's/@VIRGL_MINOR_VERSION@/$(word 2,$(VIRGL_VERSION))/' \
+		-e 's/@VIRGL_MICRO_VERSION@/$(word 3,$(VIRGL_VERSION))/' $< > $@
+$(VGEN)/u_format_gen.h: $(VUTIL)/u_format.yaml | $(VGEN)/epoxy
+	python3 $(VUTIL)/u_format_table.py $< --enums > $@
+$(VGEN)/u_format_table.c: $(VUTIL)/u_format.yaml | $(VGEN)/epoxy
+	python3 $(VUTIL)/u_format_table.py $< > $@
+# It opens EGL only through gbm, which Android does not have.
+$(VGEN)/vrend_winsys.c: $(VIRGL)/src/vrend/vrend_winsys.c | $(VGEN)/epoxy
+	sed 's/^      (void)preferred_fd;$$/&\n      egl = virgl_egl_init(NULL, flags \& VIRGL_RENDERER_USE_SURFACELESS, flags \& VIRGL_RENDERER_USE_GLES);\n      if (!egl)\n         return -1;\n      use_context = CONTEXT_EGL;\n      return 0;/' $< > $@
+	@grep -c 'virgl_egl_init(NULL, ' $@ | grep -qx 1 || { echo "$@: virglrenderer changed"; rm -f $@; false; }
+# On OpenGL ES it gives these back with red and blue swapped, and Mesa takes one where the compositor has it,
+# as KWin does. Drop this once vrend_format_is_bgra() knows them.
+$(VGEN)/vrend_formats.c: $(VIRGL)/src/vrend/vrend_formats.c | $(VGEN)/epoxy
+	@grep -c '^  add_formats(gles_bit10_formats);$$' $< | grep -qx 1 || { echo "$@: virglrenderer changed"; false; }
+	sed '/^  add_formats(gles_bit10_formats);$$/d' $< > $@
+# The driver's libraries by a variable, for src/virgl/server.c to take Android's ANGLE. Four lines, one of them for
+# macOS.
+$(VGEN)/dispatch_common.c: $(EPOXY)/src/dispatch_common.c | $(VGEN)/epoxy
+	sed -e '1i extern const char *epoxy_egl_lib, *epoxy_gles_lib;' -e 's/^#define EGL_LIB "libEGL.so"$$/#define EGL_LIB epoxy_egl_lib/' \
+		-e 's/^#define \(GLX_LIB\|GLES2_LIB\) "libGLESv2.so"$$/#define \1 epoxy_gles_lib/' $< > $@
+	@grep -c '^#define .*_LIB epoxy_.*_lib$$' $@ | grep -qx 4 || { echo "$@: libepoxy changed"; rm -f $@; false; }
+$(VGEN)/epoxy/%_generated.h: $(EPOXY)/registry/%.xml $(EPOXY)/src/gen_dispatch.py | $(VGEN)/epoxy
+	python3 $(EPOXY)/src/gen_dispatch.py --header --no-source --outputdir=$(@D) $<
+$(VGEN)/%_generated_dispatch.c: $(EPOXY)/registry/%.xml $(EPOXY)/src/gen_dispatch.py | $(VGEN)/epoxy
+	python3 $(EPOXY)/src/gen_dispatch.py --source --no-header --outputdir=$(@D) $<
+$(VGEN)/epoxy:
+	mkdir -p $@
+
+VIRGL_SRCS := $(addprefix $(VIRGL)/src/,virgl_context.c virgl_fence.c virgl_resource.c virgl_util.c virglrenderer.c) \
+	$(addprefix $(VIRGL)/src/vrend/,iov.c vrend_blitter.c vrend_debug.c vrend_decode.c vrend_object.c vrend_renderer.c \
+	vrend_shader.c vrend_tweaks.c vrend_winsys_egl.c) \
+	$(addprefix $(VIRGL)/src/gallium/auxiliary/,cso_cache/cso_cache.c cso_cache/cso_hash.c tgsi/tgsi_build.c tgsi/tgsi_dump.c \
+	tgsi/tgsi_info.c tgsi/tgsi_iterate.c tgsi/tgsi_parse.c tgsi/tgsi_sanity.c tgsi/tgsi_scan.c tgsi/tgsi_strings.c \
+	tgsi/tgsi_text.c tgsi/tgsi_util.c util/u_debug_describe.c util/u_format.c util/u_hash_table.c util/u_texture.c) \
+	$(addprefix $(VIRGL)/src/mesa/util/,anon_file.c bitscan.c hash_table.c os_file.c os_misc.c ralloc.c u_cpu_detect.c \
+	u_debug.c u_math.c) $(addprefix $(VIRGL)/vtest/,util.c vtest_shm.c vtest_renderer.c threadpool.c) $(EPOXY)/src/dispatch_egl.c \
+	$(filter %.c,$(VIRGL_GEN)) src/virgl/server.c
+# -isystem: server.c takes in vtest_server.c, whose warnings are not ours.
+VIRGL_FLAGS := -std=gnu11 -fPIC -fno-strict-aliasing -ffunction-sections -fdata-sections -fvisibility=hidden -DNDEBUG \
+	-DHAVE_CONFIG_H=1 -imacros $(VGEN)/config.h -isystem $(VGEN) -isystem $(EPOXY)/include -isystem $(EPOXY)/src \
+	$(addprefix -isystem $(VIRGL)/,vtest src src/vrend src/mesa src/mesa/compat src/mesa/pipe src/mesa/util src/gallium/include \
+	src/gallium/auxiliary src/gallium/auxiliary/util src/drm src/drm/drm-uapi src/venus src/proxy .)
+
+define virgl_server
+$(OUT)/$(1)/virgl/%.o: %.c $(VIRGL_GEN)
+	@mkdir -p $$(dir $$@)
+	$(CC_$(1)) $(CFLAGS) $$(if $$(filter src/%,$$<),$(WARN),-w) $(VIRGL_FLAGS) $$(VIRGL_CFLAGS) -MMD -MP -c $$< -o $$@
+$(OUT)/$(1)/virgl-server: $(patsubst %.c,$(OUT)/$(1)/virgl/%.o,$(VIRGL_SRCS))
+	$(CC_$(1)) $(CFLAGS) $$^ -Wl,--gc-sections $(2) -o $$@
+	$(if $(filter android%,$(1)),$(NDK_BIN)/llvm-strip $$@)
+-include $(shell find $(OUT)/$(1)/virgl -name '*.d' 2>/dev/null)
+endef
+# 16384: a kernel with bigger pages than 4 KB
+$(foreach p,android64 android32,$(eval $(call virgl_server,$(p),-Wl$(comma)-z$(comma)max-page-size=16384 -llog -lm -ldl)))
+$(eval $(call virgl_server,host,-lm -ldl -lpthread))
+# As Android's own it wants a header that the NDK does not have
+$(foreach p,android64 android32,$(OUT)/$(p)/virgl/$(VIRGL)/src/mesa/util/os_misc.o): VIRGL_CFLAGS := -U__ANDROID__
+
 # The zygone program, with the phone's side packed into it
 
 ZYGONE_SRCS := src/main.c src/cli/check.c src/cli/options.c src/core/proc.c src/core/payload.c src/target/container.c \
@@ -238,7 +314,7 @@ FORCE:
 
 define zygone
 $(call our,$(1),src/main.c): $(OUT)/git-rev
-$(call our,$(1),src/core/payload.c): $(OUT)/zygone.jar $(OUT)/android64/libzygone.so $(OUT)/android32/libzygone.so
+$(call our,$(1),src/core/payload.c): $(OUT)/zygone.jar $(foreach p,android64 android32,$(OUT)/$(p)/libzygone.so $(OUT)/$(p)/virgl-server)
 $(2): $(call our,$(1),$(ZYGONE_SRCS)) $(call ext,$(1),$(CLIENT_LIB))
 	$(CC_$(1)) $(CFLAGS) -static $$^ $(OUT)/$(1)/libffi.a -lm -o $$@
 	$(patsubst %gcc,%strip,$(CC_$(1))) $$@
@@ -334,7 +410,7 @@ $(OUT)/host/keys: $(call our,host,src/input/input.c tests/keys.c)
 	$(CC_host) $(CFLAGS) $^ -o $@
 
 .PHONY: host
-host: $(addprefix $(OUT)/host/,fake-panel clawd hostile scaled ahead clipboard render floor glyphs kept show owner daemon keys)
+host: $(addprefix $(OUT)/host/,fake-panel clawd hostile scaled ahead clipboard render floor glyphs kept show owner daemon keys virgl-server)
 
 # For a phone, never released: a client whose picture is in a dma-heap's memory
 $(OUT)/phone/heap-client: $(call our,static64,tests/heap_client.c) $(call ext,static64,$(CLIENT_LIB))
@@ -388,7 +464,7 @@ bump:
 	@echo "[+] Version $(VERSION) -> $(NEW). Commit zygone.h, then tag v$(NEW) to release."
 
 format:
-	clang-format -i $(shell find src tests -name '*.c' -o -name '*.h' | grep -vE 'wayland_config|cantarell|poses')
+	clang-format -i $(shell find src tests -name '*.c' -o -name '*.h' | grep -vE 'wayland_config|virgl_config|cantarell|poses')
 
 clean:
 	rm -rf $(OUT)

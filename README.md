@@ -90,6 +90,9 @@ design, and [AGENTS.md](AGENTS.md) for the build, the tests and the rules.
   presentation-time, viewporter, fractional-scale, single-pixel-buffer, pointer-constraints and pointer-gestures
   protocols, under the MIT license.
 - [libffi](https://github.com/libffi/libffi), which libwayland needs, under the MIT license.
+- [virglrenderer](https://gitlab.freedesktop.org/virgl/virglrenderer), which draws a guest's OpenGL on the phone's GPU,
+  under the MIT license. Parts of it come from [Mesa](https://gitlab.freedesktop.org/mesa/mesa).
+- [libepoxy](https://github.com/anholt/libepoxy), which virglrenderer needs, under the MIT license.
 - [libinput](https://gitlab.freedesktop.org/libinput/libinput), whose touchpad gestures are the ones of touchpad mode:
   their states, times and distances were ported from it, under the MIT license.
 - [Cantarell](https://gitlab.gnome.org/GNOME/cantarell-fonts), the splash's and the menu's font, under the

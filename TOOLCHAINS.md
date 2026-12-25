@@ -8,11 +8,12 @@ What Zygone was built and tested with. The laptop's versions were read on 17 Dec
 | GCC | 16.2.1 | 14.2.0 | the tests |
 | aarch64 musl GCC | 9.4.0, `MUSL_CC` to change it | 14.2.0 with musl 1.2.5 | `zygone` |
 | armhf musl GCC | 9.4.0, `MUSL_CC32` to change it | 14.2.0 with musl 1.2.5 | `zygone-armhf` |
-| Android NDK | 27.2.12479018, `NDK` to change it | the same | `libzygone.so` |
+| Android NDK | 27.2.12479018, `NDK` to change it | the same | `libzygone.so` and `virgl-server` |
 | Android build-tools, platform | 36.0.0, android-36 | the same | the jar and the app |
 | JDK | 17.0.19 | 21.0.13 | the jar and the app |
 | wayland-scanner | 1.26.0 | 1.23.1 | protocol code |
 | autoconf, automake, libtool | 2.72, 1.18.1, 2.5.4 | 2.72, 1.17, 2.5.4 | libffi's configure |
+| Python, PyYAML | 3.14.10, 6.0.3 | 3.13.5, not run there yet | VirGL's generated code |
 | Xwayland | 24.1.15 | 24.1.6 | one of the tests, skipped without it |
 | clang-format | 22.1.8 | 19.1.7 | `make format`. Both leave the tree as it is |
 
@@ -51,3 +52,5 @@ Pinned:
 | `external/wayland` | 1.26.0 | MIT |
 | `external/wayland-protocols` | 1.50 | MIT |
 | `external/libffi` | 3.8.3 | MIT |
+| `external/virglrenderer` | 1.3.0 | MIT |
+| `external/libepoxy` | 1.5.10 | MIT |

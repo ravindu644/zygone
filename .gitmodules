@@ -10,3 +10,11 @@
 	path = external/libffi
 	url = https://github.com/libffi/libffi.git
 	shallow = true
+[submodule "external/virglrenderer"]
+	path = external/virglrenderer
+	url = https://gitlab.freedesktop.org/virgl/virglrenderer.git
+	shallow = true
+[submodule "external/libepoxy"]
+	path = external/libepoxy
+	url = https://github.com/anholt/libepoxy.git
+	shallow = true

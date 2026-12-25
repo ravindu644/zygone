@@ -49,7 +49,7 @@ void exec_java(int fds, const char *const argv[]);
 
 /* core/payload.c */
 bool payload_unpack(void);
-extern const char *const PAYLOAD_JAR, *const PAYLOAD_LIB;
+extern const char *const PAYLOAD_JAR, *const PAYLOAD_LIB, *const PAYLOAD_VIRGL;
 
 /* What a guest finds in Zygone's folder, as the daemon has it open. */
 struct guest_fds {
