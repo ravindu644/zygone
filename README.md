@@ -25,7 +25,8 @@ Hold Volume Down to go back to Android. Tap a Quick Settings tile to return to t
 - **The phone as a Linux computer.** In a takeover Android stops and the container boots in its place. With
   Droidspaces' host networking it runs the phone's Wi-Fi itself; in NAT mode it has no network. Android
   comes back after it.
-- **No display driver code.** The picture goes through Android's own display service.
+- **Not tied to one phone maker.** The picture goes through Android's own display service, so Zygone has no
+  display driver code. Tested on Samsung, Xiaomi, OnePlus, Google Pixel and vivo so far.
 
 ## Get started
 
@@ -62,8 +63,8 @@ To give the phone to Linux alone, read [Takeover](docs/TAKEOVER.md).
 The Plasma shot has Zygone's own menu open. The POCO F6 runs GNOME on Ubuntu 26.04, in a photo by Ss.
 
 > [!WARNING]
-> Early work, seen on Samsung and Xiaomi phones so far. A takeover stops Android: every open app closes, and
-> there are no calls, notifications or mobile data until it is back.
+> A takeover stops Android: every open app closes, and there are no calls, notifications or mobile data until it
+> is back.
 
 ## Documentation
 
