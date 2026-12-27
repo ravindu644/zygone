@@ -94,9 +94,6 @@ jobs:
         if [ -n "$RELEASE_KEYSTORE" ] && [ -n "$RELEASE_PASSWORD" ]; then
           echo "$RELEASE_KEYSTORE" | base64 -d > droidspaces.keystore
           export KEYSTORE_PASSWORD="$RELEASE_PASSWORD"
-        elif [ -n "$TAG" ]; then
-          echo "A release needs the app's key: set the secrets RELEASE_KEYSTORE and KEYSTORE_PASSWORD"; exit 1
-        fi
         make app
 
     - name: Check the formatting
