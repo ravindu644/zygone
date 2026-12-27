@@ -79,7 +79,7 @@ static const struct osk_key digits[] = {K("1", "!", KEY_1), K("2", "@", KEY_2),
                                         K("3", "#", KEY_3), K("4", "$", KEY_4),
                                         K("5", "%", KEY_5), K("6", "^", KEY_6),
                                         K("7", "&", KEY_7), K("8", "*", KEY_8),
-                                        K("9", "(", KEY_9), K("0", ")", KEY_0)};
+                                        K("9", "×", KEY_9), K("0", "÷", KEY_0)};
 /* The symbols a shell types most, then the rest. */
 static const struct osk_key symbols1[] = {
     S("@", KEY_2), S("#", KEY_3),
