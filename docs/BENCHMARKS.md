@@ -76,6 +76,35 @@ every client under it got 45. Count a client's own frames too.
 **Look at the panel.** Logs are not proof: SurfaceFlinger once reported 90 fps over a black panel. A
 screenshot is drawn by SurfaceFlinger's GPU, so it can look right while the panel shows wrong colours.
 
+## The menu
+
+How long a tap on [Zygone's menu](INPUT.md#zygones-menu) takes, in milliseconds from the kernel's touch event until the
+picture is handed to Android, and until Android says it was on the panel. Median of 14 to 70 taps of a kind, and the worst.
+2 January 2027, both phones at 60 Hz with Android's UI on. "Least" is a touch answered by moving a small layer one
+pixel, which draws nothing: no menu can be faster.
+
+| Tap | A16, handed over | A16, seen | A01, handed over | A01, seen |
+|---|---|---|---|---|
+| Least | 2.0, 2.6 | 26, 46 | 1.4, 2.0 | 26, 37 |
+| The handle: the page opens | 1.1, 2.5 | 26, 48 | 1.2, 1.5 | 22, 33 |
+| Another tab | 5.0, 6.3 | 29, 37 | 5.7, 8.3 | 30, 41 |
+| − or +, the page stays | 3.6, 4.9 | 27, 35 | 3.0, 3.9 | 26, 34 |
+| Zoom's − over the desktop | 3.7, 4.5 | 30, 38 | 3.1, 3.9 | 24, 35 |
+| A switch | 5.1, 6.3 | 42, 53 | 4.8, 5.8 | 30, 37 |
+| The menu of 2.0.0: open | 60, 64 | 81, 93 | 109, 110 | 131, 136 |
+| The menu of 2.0.0: another tab | 20, 25 | 42, 67 | 47, 59 | 72, 80 |
+| The menu of 2.0.0: zoom | 48, 57 | 76, 92 | 106, 115 | 130, 141 |
+
+- The menu of 2.0.0 acted when the finger lifted, and its times count from there. Tabs, − and + act when it lands now, so
+  the 60 to 100 ms that a finger rests are saved as well.
+- **Under a desktop that draws all the time** (Clawd) the medians are the same. The worst is up to 5 ms more, for a tap that
+  comes while a guest's picture is being copied. "Least" is seen after 40 ms there: Android shows a layer's change later
+  while another one changes at each refresh, and the page makes the desktop under it do that ten times a second only.
+- **After 5 seconds of rest** the first tap is as fast as the others.
+- **What is left is writing the pixels.** A page takes 3.2 ms to draw on the A16, and filling one buffer of that size with one
+  colour took 3.4 there; on the A01 3.4, and copying one 2.3. So about one change of tab in five is seen a refresh later
+  than "least" would be.
+
 ## If you run a benchmark anyway
 
 - Run the same command each time, restart the desktop a few times, and give the range, not one number.
