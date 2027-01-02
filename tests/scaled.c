@@ -844,7 +844,8 @@ int main(int argc, char **argv) {
              menu = argc > 7 && !strcmp(argv[7], "menu"),
              behind = argc > 7 && !strcmp(argv[7], "behind"),
              burst = argc > 7 && !strcmp(argv[7], "burst"),
-             more = burst || (argc > 7 && !strcmp(argv[7], "more")),
+             covered = argc > 7 && !strcmp(argv[7], "covered"),
+             more = burst || covered || (argc > 7 && !strcmp(argv[7], "more")),
              ghost = argc > 7 && !strcmp(argv[7], "ghost"),
              moving = argc > 7 && !strcmp(argv[7], "move"),
              hidden = argc > 8 && !strcmp(argv[7], "hidden"),
@@ -2365,6 +2366,37 @@ int main(int argc, char **argv) {
     menu_button_at(width, height, 0, MENU_RIGHT, MENU_PLACE, &bx, &by);
     tap_at(argv[3], (int)bx, (int)by + top);
     settle(display);
+    if (covered) {
+      /* A window that draws whenever it is told to, under the page that covers
+       * it: it is told each time, and its last picture is there when the page
+       * goes, though it draws no more (run.sh counts the copies). */
+      struct wl_buffer *const two[] = {
+          buffer(width, height, 0xff405060, false),
+          buffer(width, height, 0xff708090, false)};
+      int told = 0;
+      for (int i = 0; i < 60; i++) {
+        told_to_draw = false;
+        wl_callback_add_listener(wl_surface_frame(surface), &frame_listener,
+                                 NULL);
+        wl_surface_attach(surface, two[i % 2], 0, 0);
+        wl_surface_damage(surface, 0, 0, width, height);
+        wl_surface_commit(surface);
+        for (int k = 0; k < 50 && !told_to_draw; k++) {
+          wl_display_roundtrip(display);
+          usleep(2000);
+        }
+        told += told_to_draw;
+      }
+      expect("told to draw under the page", told, 0, 60, 0);
+      menu_thing(width, height, PHONE, TAB_SCREEN, ITEM_CLOSE, 0, 0, &x, &y);
+      tap_at(argv[3], (int)x, (int)y + top);
+      settle(display);
+      expect("the last picture, when the page is gone",
+             panel_at(panel_open(argv[2], width, height), width, width / 2,
+                      height / 2),
+             0, 0xff708090u, 0);
+      return failed;
+    }
     if (burst) {
       /* A tap on Brightness's plus that slides 40 times before it lifts, and
        * another one, all read at once as a phone reads a backlog. Both count,

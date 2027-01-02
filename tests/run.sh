@@ -138,6 +138,10 @@ check "the server ends after it" ended
 check "they were drawn a few times, not 80" menus 1 8
 check "and asked for 80 %, from 60" grep -q "^brightness 80$" "$T/log"
 MENU=1 server
+check "a window that draws under the menu's page: told each time, and its last picture is there after it" timeout 30 "$BIN/scaled" "$T/socket" "$T/image" "$T/touch" "$T/device" $W $H covered 0
+check "the server ends after it" ended
+check "of its 60 pictures a few were copied" frames 3 30
+MENU=1 server
 check "Zygone's keyboard: from the menu, the window above it, Shift, Ctrl, a held layer, Caps, Hide" timeout 30 "$BIN/scaled" "$T/socket" "$T/image" "$T/touch" "$T/device" $W $H keyboard
 check "the server ends after it" ended
 MENU=1 TURN=90 server

@@ -881,6 +881,11 @@ bool menu_covers(const struct server *server, double x, double y) {
          (!server->menu.alone || item_at(server, x, y));
 }
 
+bool menu_hides(const struct server *server) {
+  const struct menu_state *menu = &server->menu;
+  return menu->given && menu->opaque && !menu->hidden;
+}
+
 static void ask(struct server *server, int kind, int value) {
   if (server->events.setting)
     server->events.setting(server->events.data, kind, value);

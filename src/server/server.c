@@ -12,6 +12,9 @@
 
 /* No refresh for this long after asking for one: the panel stopped counting. */
 #define LATE_MS 100
+/* The menu's page covers all of the desktop: it is copied this seldom, for what
+ * is seen when the page goes, and a tap rarely waits for a copy. */
+#define UNDER_MS 100
 
 int64_t now_ms(void) {
   struct timespec ts;
@@ -107,6 +110,8 @@ static void frame(struct server *server) {
         return;
       }
       server->damage = (struct rect){0};
+    } else if (menu_hides(server) && now_ms() < server->copied + UNDER_MS) {
+      server->wants_time = server->frame_pending = true; /* still */
     } else {
       fit_density(server);
       /* Before the copy, so the client draws while we copy. It has to leave
@@ -129,6 +134,7 @@ static void frame(struct server *server) {
       const int64_t start = now_ms();
       render(server, pixels, stride, damage);
       const int took = (int)(now_ms() - start);
+      server->copied = start;
       if (took > LATE_MS && !server->slow)
         server_log("copying the desktop took %d ms, more than %d: frames come "
                    "slower than the panel's refreshes",

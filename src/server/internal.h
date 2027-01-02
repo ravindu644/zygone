@@ -221,6 +221,7 @@ struct server {
 
   bool asked, shown; /* asked for the panel, and got it */
   struct rect damage;
+  int64_t copied; /* when the guest's picture was last */
   bool frame_pending;
   bool sent; /* a frame went out in this refresh of the panel's */
   bool late; /* the panel's refreshes stopped coming: late() stands in */
@@ -561,6 +562,8 @@ bool menu_at(const struct server *server, double x, double y);
 void menu_finger(struct server *server, bool down, double x, double y);
 /* Whether it is there: the guest's cursor is not seen under it. */
 bool menu_covers(const struct server *server, double x, double y);
+/* Whether nothing of the desktop is seen for it. */
+bool menu_hides(const struct server *server);
 /* The mouse is where the guest's cursor is not seen: ours is, or not. */
 void menu_pointer(struct server *server, bool on);
 /* Or it was taken away: no tap, and a handle that was held goes back. */

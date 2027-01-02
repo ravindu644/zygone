@@ -172,7 +172,10 @@ A tap is answered in the first refresh that Android can still make, and the work
 3. **Ahead of the finger.** 50 ms after a picture the next one to be used is brought up to date, and the letters of the
    tabs not yet opened are made, a tab at a time. Not while a finger is down.
 4. **The picture first.** It is out before the setting is asked for.
-5. **At the clock it takes.** While the page is there, `zygone` lets the scheduler run this one thread at a fast CPU's
+5. **The desktop under it rests.** Nothing of it is seen, so it is copied ten times a second and not at each refresh
+   (`UNDER_MS` in `server.c`): a tap rarely waits behind a copy. The guest is told of each refresh as before, and its
+   newest picture follows within one when the page goes.
+6. **At the clock it takes.** While the page is there, `zygone` lets the scheduler run this one thread at a fast CPU's
    clock (`floor_thread()` in `floor.c`). It counts only while the thread runs, and it sleeps between taps.
 
 How long each step takes on two phones, next to the least it could, is in [Benchmarks](../BENCHMARKS.md#the-menu).
