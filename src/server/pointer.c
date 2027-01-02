@@ -130,7 +130,7 @@ static double limit(double value, int size) {
 static bool ours_at(const struct server *server) {
   const struct pointer *pointer = &server->pointer;
   return !pointer->behind && (menu_at(server, pointer->x, pointer->y) ||
-                              osk_at(server, pointer->y));
+                              osk_at(server, pointer->x, pointer->y));
 }
 
 /* The guest hears of the mouse everywhere: one that draws its cursor into its
@@ -143,7 +143,7 @@ void pointer_covered(struct server *server) {
   menu_pointer(server, pointer->visible && !pointer->behind &&
                            !pointer->buttons &&
                            (menu_covers(server, pointer->x, pointer->y) ||
-                            osk_at(server, pointer->y)));
+                            osk_at(server, pointer->x, pointer->y)));
   if (was != (server->menu.pointer != 0))
     damage_cursor(server); /* the guest's is seen again, or no longer */
 }

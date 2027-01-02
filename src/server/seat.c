@@ -208,6 +208,8 @@ static void end_packet(struct touch_device *device) {
       finger->keys = finger->touching = pressed(device, finger);
       if (!finger->keys)
         osk_lift(server, i);
+      else
+        osk_move(server, i, x, y);
       continue;
     }
     const bool on = pressed(device, finger);
@@ -498,7 +500,7 @@ static void end_pen_packet(struct server *server, struct pen_device *pen) {
   const struct panel *panel = server->panel;
   const bool window = !pen->ours && x >= 0 && y >= 0 && x < panel->width &&
                       y < panel->height && !menu_at(server, x, y) &&
-                      !osk_at(server, y);
+                      !osk_at(server, x, y);
   for (int i = pen->ours ? 1 : 0; i < 3 && !window; i++)
     pen->keys[i] &= pen->held[i];
   if (pen->ours) {

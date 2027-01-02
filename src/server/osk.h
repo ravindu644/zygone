@@ -13,6 +13,14 @@
 #define OSK_GAP 4
 #define OSK_ROWS 5 /* the strip, then four */
 
+/* The floating keyboard: a fixed width in u, a drag bar above it and the
+ * candidate bar under the drag bar. */
+#define OSK_FLOAT_W 340.0
+#define OSK_DRAG_H 26.0
+#define OSK_CAND_H 0.0
+#define OSK_TOTAL_H (OSK_DRAG_H + 250.0)
+#define OSK_Y0 OSK_DRAG_H
+
 /* A row's slots, by where they go. */
 enum osk_row {
   OSK_TEN,     /* ten keys: the strip, digits, F1 to F10 */

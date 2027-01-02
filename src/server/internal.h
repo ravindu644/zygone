@@ -157,8 +157,16 @@ struct osk {
     struct canvas picture; /* the layer with no finger on it, kept */
     int mods[4];           /* what it was drawn for */
     double s;
+    unsigned serial; /* the state it was drawn for */
   } base[OSK_LAYERS];
   struct canvas frame; /* where the held keys are drawn over it */
+  /* The floating card, in u, from the panel's top left. */
+  double x, y;
+  bool placed;
+  bool dragging;
+  int drag_finger;
+  double drag_last_x, drag_last_y; /* last pointer seen while dragging */
+  unsigned serial; /* changes when the picture must be made again */
 };
 
 struct server {
@@ -551,7 +559,7 @@ void menu_pointer(struct server *server, bool on);
 /* Or it was taken away: no tap, and a handle that was held goes back. */
 void menu_cancel(struct server *server);
 
-/* osk.c: Zygone's own keyboard, docked at the bottom, for a guest with none. */
+/* osk.c: Zygone's own keyboard, as a floating card, for a guest with none. */
 void osk_show(struct server *server, bool on);
 /* For the panel as it is now, or gone when hidden. */
 void osk_draw(struct server *server);
@@ -563,8 +571,10 @@ bool osk_wants(struct server *server, int finger, double x, double y);
 void osk_lift(struct server *server, int finger);
 /* Or it was taken away: its key goes up, but Hide hides nothing. */
 void osk_cancel(struct server *server, int finger);
-/* Whether a finger at this height would be the keyboard's. */
-bool osk_at(const struct server *server, double y);
+/* Whether a finger or pointer at x, y would be on the keyboard's card. */
+bool osk_at(const struct server *server, double x, double y);
+/* A finger the keyboard took moved while down. */
+void osk_move(struct server *server, int finger, double x, double y);
 /* Every key and modifier it holds goes up, and it is on its letters again. */
 void osk_release(struct server *server);
 /* The kept picture goes: it is hidden, or the server ends. */
