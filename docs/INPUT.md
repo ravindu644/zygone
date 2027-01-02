@@ -45,7 +45,7 @@ The same settings have commands, and lines a guest can write into Zygone's contr
 
 ## Zygone's keyboard
 
-For a guest with no keyboard of its own. Menu, More, Keyboard. The desktop is made shorter to stay above it.
+For a guest with no keyboard of its own. Menu, More, Keyboard. It is a floating card over the desktop: drag its top bar to move it. The desktop is not made shorter.
 
 - The top strip is on every page: Esc, Tab, Ctrl, Alt, `|`, `-` and the arrows in vim's h j k l order.
 - `?123` has digits and shell symbols, `1/2` the rest, `ABC` the letters. Fn has F1 to F12, Super, Insert,
