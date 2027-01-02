@@ -340,7 +340,7 @@ static const uint32_t *base_of(struct server *server, int width, int height,
   const int layer = osk->layer;
   struct canvas *c = &osk->base[layer].picture;
   if (c->pixels && c->width == width && c->height == height &&
-      osk->base[layer].s == s &&
+      osk->base[layer].s == s && osk->base[layer].across == g->width &&
       memcmp(osk->base[layer].mods, osk->mods, sizeof(osk->mods)) == 0)
     return c->pixels;
   free(c->pixels);
@@ -352,6 +352,7 @@ static const uint32_t *base_of(struct server *server, int width, int height,
   draw_round_rect(c, 0, 0, width, s, 0, draw_colour(INK, 0.12));
   draw_keys(c, server, g, s, false);
   osk->base[layer].s = s;
+  osk->base[layer].across = g->width;
   memcpy(osk->base[layer].mods, osk->mods, sizeof(osk->mods));
   return c->pixels;
 }

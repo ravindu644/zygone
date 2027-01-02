@@ -157,6 +157,7 @@ struct osk {
     struct canvas picture; /* the layer with no finger on it, kept */
     int mods[4];           /* what it was drawn for */
     double s;
+    double across; /* the glass in u: not the same at each zoom */
   } base[OSK_LAYERS];
   struct canvas frame; /* where the held keys are drawn over it */
 };
