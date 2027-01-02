@@ -395,13 +395,14 @@ on a phone with a render node.
   of. Over the page and the keyboard, which cover the guest's cursor, `menu_pointer()` shows an arrow of Zygone's own on
   a layer above them all, `panel->pointer`, and a cursor surface of the guest's is left out. One that the
   touchscreen or a pen moves is the guest's everywhere and passes behind them (`pointer.behind`): in touchpad mode a
-  click opened the menu, whose every touch is a tap on it, and nothing moved the mouse any more. A key asks for a
+  click opened the menu, whose every touch is a tap on it, and nothing moved the mouse any more. That one stays above
+  the keyboard, and goes there when the keyboard comes (`pointer_resized()`), or nobody would see where it is. A key asks for a
   setting the way a line in the control pipe does, and the change comes back the same way. Until it has, the page shows
   what was asked for, and for a second at most. Where the handle was put is kept as a setting too, and so is that
   somebody found the way back from a setting, which no line in the pipe can change.
 
 - Zygone's keyboard (`osk.c`, designed in `docs/research/osk.md`) is a third layer, `panel->keyboard`, docked
-  at the bottom below the cursor. Its keys go through `keyboard_key()`, the path a plugged-in keyboard takes,
+  at the bottom, above the guest's cursor. Its keys go through `keyboard_key()`, the path a plugged-in keyboard takes,
   so a client reads them with the US keymap it was given. Each finger on it is its own, for a layer key held
   while another finger types. While it is up, `toplevel_configure()` tells windows the height above it and
   the menu's handle stays above it. It is the server's alone: the menu's Input tab shows it without a round trip

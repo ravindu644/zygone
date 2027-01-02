@@ -2266,9 +2266,30 @@ int main(int argc, char **argv) {
 
     wl_keyboard_add_listener(wl_seat_get_keyboard(seat), &keyboard_listener,
                              NULL);
+    /* The mouse that the touchscreen moves, low down, when the keyboard comes:
+     * it cannot type there, and was left standing on the keys. */
+    for (int i = 0; i < 2; i++) {
+      finger_at(argv[3], 0, 400, 200, true);
+      finger_at(argv[3], 0, 400, 1400, true);
+      finger_at(argv[3], 0, -1, 0, true);
+      usleep(400000);
+    }
+    settle(display);
+    expect("the mouse at the bottom", mouse_y, 0, height - 1, 0);
     open_keyboard(display, argv[3], width, height, 0, width);
     for (int i = 0; i < 30 && told_height == height; i++)
       settle(display);
+    /* The window did not take its new size, so its middle is shown. */
+    const double last = told_height - 1 + (height - told_height) / 2;
+    expect("the keyboard comes: it is at the last line above it", mouse_y, 0,
+           last, 0);
+    finger_at(argv[3], 0, 400, 1000, true);
+    finger_at(argv[3], 0, 400, 1200, true);
+    finger_at(argv[3], 0, 400, 1100, true);
+    finger_at(argv[3], 0, -1, 0, true);
+    usleep(400000);
+    settle(display);
+    expect("and goes up from there at once", mouse_y < last - 50, 0, 1, 0);
     const struct osk_grid g = osk_grid(width / u, false);
     double kx, kw;
     osk_slot(&g, OSK_TEN, 0, &kx, &kw);

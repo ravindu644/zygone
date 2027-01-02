@@ -100,8 +100,8 @@ static AHardwareBuffer *blank;
 enum {
   Z_PIXELS,
   Z_PICTURES,
-  Z_KEYBOARD = Z_PICTURES + MAX_SHOWN,
-  Z_CURSOR,
+  Z_CURSOR = Z_PICTURES + MAX_SHOWN,
+  Z_KEYBOARD,
   Z_MENU,
   Z_BUTTON,
   Z_POINTER,
@@ -1277,10 +1277,10 @@ static bool own_init(struct panel *panel) {
   return true;
 }
 
-/* The layers above the picture, by their Z less Z_KEYBOARD. Each has pictures
+/* The layers above the picture, by their Z less Z_CURSOR. Each has pictures
  * of its own that take turns while it is shown: a new one for each redraw took
  * 3 ms more on the A16. */
-#define OVERLAYS (Z_END - Z_KEYBOARD)
+#define OVERLAYS (Z_END - Z_CURSOR)
 static struct overlay {
   ASurfaceControl *layer;
   bool shown;
@@ -1409,13 +1409,13 @@ static void overlay_draw(ASurfaceTransaction *t, struct overlay *o,
     AHardwareBuffer_release(extra); /* the transaction has its own hold */
 }
 
-/* A layer of premultiplied pixels above the picture: Zygone's keyboard, the
- * mouse's cursor above it, and the menu above that. Moving it moves the layer,
- * and nothing is drawn. Hidden, it keeps the picture it had, for a cursor that
- * comes back as it was. */
+/* A layer of premultiplied pixels above the picture: the guest's cursor,
+ * Zygone's keyboard above it, and the menu above that. Moving it moves the
+ * layer, and nothing is drawn. Hidden, it keeps the picture it had, for a
+ * cursor that comes back as it was. */
 static void overlay(int z, struct panel *panel, const uint32_t *pixels,
                     int width, int height, int x, int y, double density) {
-  struct overlay *o = &overlays[z - Z_KEYBOARD];
+  struct overlay *o = &overlays[z - Z_CURSOR];
   const bool visible = width > 0 && height > 0;
   if (!visible && !o->shown)
     return;
@@ -1450,7 +1450,7 @@ static struct {
 static bool menu_canvas(struct panel *panel, int width, int height, bool spare,
                         struct canvas *canvas, uint32_t *has) {
   (void)panel;
-  struct overlay *o = &overlays[Z_MENU - Z_KEYBOARD];
+  struct overlay *o = &overlays[Z_MENU - Z_CURSOR];
   const int which = overlay_take(o, width, height);
   if (which < 0 && spare)
     return false;
@@ -1474,7 +1474,7 @@ static bool menu_canvas(struct panel *panel, int width, int height, bool spare,
 }
 
 static void menu(struct panel *panel, const struct sheet *sheet) {
-  struct overlay *o = &overlays[Z_MENU - Z_KEYBOARD];
+  struct overlay *o = &overlays[Z_MENU - Z_CURSOR];
   if (!sheet) {
     overlay(Z_MENU, panel, NULL, 0, 0, 0, 0, 1);
     return;
@@ -1596,14 +1596,14 @@ void layer_init(struct panel *panel, ANativeWindow *on) {
     panel_view(panel, 0, 100); /* which do not turn, and have its size */
   }
   static const char *const names[OVERLAYS] = {
-      "zygone keyboard", "zygone cursor", "zygone menu", "zygone button",
+      "zygone cursor", "zygone keyboard", "zygone menu", "zygone button",
       "zygone pointer"};
   for (int i = 0; i < OVERLAYS; i++)
     overlays[i].layer = ASurfaceControl_createFromWindow(window, names[i]);
-  if (overlays[Z_KEYBOARD - Z_KEYBOARD].layer &&
-      overlays[Z_MENU - Z_KEYBOARD].layer &&
-      overlays[Z_BUTTON - Z_KEYBOARD].layer &&
-      overlays[Z_POINTER - Z_KEYBOARD].layer) {
+  if (overlays[Z_KEYBOARD - Z_CURSOR].layer &&
+      overlays[Z_MENU - Z_CURSOR].layer &&
+      overlays[Z_BUTTON - Z_CURSOR].layer &&
+      overlays[Z_POINTER - Z_CURSOR].layer) {
     panel->menu_canvas = menu_canvas;
     panel->menu = menu;
     panel->button = button;
@@ -1634,7 +1634,7 @@ void layer_init(struct panel *panel, ANativeWindow *on) {
     return;
   picture_layers[0] =
       ASurfaceControl_createFromWindow(window, "zygone picture");
-  if (!picture_layers[0] || !overlays[Z_CURSOR - Z_KEYBOARD].layer) {
+  if (!picture_layers[0] || !overlays[Z_CURSOR - Z_CURSOR].layer) {
     close(ends[0]);
     close(ends[1]);
     return;

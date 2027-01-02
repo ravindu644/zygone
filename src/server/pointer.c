@@ -62,7 +62,7 @@ static void focus_gone(struct wl_listener *listener, void *data) {
 static double guest_y(const struct server *server) {
   const double y = server->pointer.y,
                most = server->panel->height - osk_height(server) - 1;
-  return !server->pointer.behind && y > most ? most : y;
+  return y > most ? most : y;
 }
 
 /* From the panel to the units of the surface under the mouse. */
@@ -153,7 +153,10 @@ void pointer_motion(struct server *server, double dx, double dy) {
   damage_cursor(server);
   pointer->visible = true;
   pointer->x = limit(pointer->x + dx, server->panel->width);
-  pointer->y = limit(pointer->y + dy, server->panel->height);
+  /* One that cannot type on the keyboard stays above it, where it is seen. */
+  pointer->y =
+      limit(pointer->y + dy,
+            server->panel->height - (pointer->behind ? osk_height(server) : 0));
   damage_cursor(server);
   pointer_covered(server);
   if (pointer->menu)
@@ -165,6 +168,16 @@ void pointer_motion(struct server *server, double dx, double dy) {
   FOR_EACH_POINTER(p, pointer)
   wl_pointer_send_motion(p, (uint32_t)now_ms(), focus_x(pointer),
                          focus_y(server));
+}
+
+void pointer_resized(struct server *server) {
+  struct pointer *pointer = &server->pointer;
+  pointer->x = limit(pointer->x, server->panel->width);
+  pointer->y = limit(pointer->y, server->panel->height);
+  if (!pointer->visible)
+    return;
+  pointer_motion(server, 0, 0);
+  pointer_frame(server);
 }
 
 void pointer_button(struct server *server, uint32_t button, bool down) {

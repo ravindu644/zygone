@@ -538,6 +538,8 @@ void pointer_init(struct server *server);
 void pointer_get(struct wl_client *client, struct wl_resource *seat,
                  uint32_t id);
 void pointer_motion(struct server *server, double dx, double dy);
+/* The panel is another size, or the keyboard came or went. */
+void pointer_resized(struct server *server);
 void pointer_button(struct server *server, uint32_t button, bool down);
 /* Steps of a wheel in one packet, not both 0. */
 void pointer_wheel(struct server *server, int down, int right);

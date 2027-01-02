@@ -8,7 +8,6 @@
 > - Shift locked is Caps Lock, which is not Shift, so a "+Shift" key still sends its own Shift then (section 8
 >   said nothing extra).
 > - The strip's keys get no bubble: there is no room above them in the keyboard's picture.
-> - The keyboard's layer is below the mouse's cursor, not above it.
 > - After trying it on the S10, Ravindu changed the layout: Hide is a key beside Fn on every page (one tap, its
 >   glyph alone), `-` takes `~`'s place in the strip, `~` takes `_`'s place on ?123 page 1 (Shift and `-` give
 >   `_`). Fn's second row is on the ten columns of F1 to F10: F11, F12, Super across four columns, Ins, Del,

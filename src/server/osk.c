@@ -602,6 +602,7 @@ void osk_show(struct server *server, bool on) {
   osk_release(server);
   server->osk.shown = on;
   shell_resized(server);
+  pointer_resized(server);
   server_damage_all(server);
   osk_draw(server);
   menu_draw(server); /* the handle stays above it */

@@ -155,6 +155,7 @@ void keyboard_caps(struct server *s, bool on) { (void)s, (void)on; }
 void server_damage_all(struct server *s) { (void)s; }
 void shell_resized(struct server *s) { (void)s; }
 void pointer_covered(struct server *s) { (void)s; }
+void pointer_resized(struct server *s) { (void)s; }
 void server_log(const char *format, ...) {
   va_list args;
   va_start(args, format);
