@@ -50,6 +50,12 @@ static uint32_t mix(uint32_t under, uint32_t over, unsigned cover) {
   return out;
 }
 
+/* Which of n samples the middle of quarter i of pixel p falls on, or -1. */
+static int sample(int p, int i, double from, double scale, int n) {
+  const double at = (p + (i + 0.5) / 4 - from) / scale;
+  return at >= 0 && at < n ? (int)at : -1;
+}
+
 /* A coverage mask, scaled by scale, its corner at x, y. Each pixel takes the
  * mean of 4x4 samples, which smooths it at any size. */
 static void draw_mask(const struct frame *f, const uint8_t *mask, int width,
@@ -63,40 +69,43 @@ static void draw_mask(const struct frame *f, const uint8_t *mask, int width,
   if (xs >= xe || ys >= ye || width <= 0 || height <= 0 || scale <= 0)
     return;
   const bool white = colour == 0xffffffu;
-  int sx[256][4];
   for (int cx = xs; cx < xe; cx += 256) {
     const int cw = xe - cx < 256 ? xe - cx : 256;
-    for (int k = 0; k < cw; k++) {
-      const int px = cx + k;
-      for (int i = 0; i < 4; i++) {
-        const int v = (int)floor((px + (i + 0.5) / 4 - x) / scale);
-        sx[k][i] = (v >= 0 && v < width) ? v : -1;
-      }
-    }
+    int sx[256][4];
+    for (int k = 0; k < cw; k++)
+      for (int i = 0; i < 4; i++)
+        sx[k][i] = sample(cx + k, i, x, scale, width);
+    /* The four samples across, added up, of the mask's row it last read: most
+     * of the 4 down are of the same row, and so are the next pixels'. */
+    uint16_t across[256];
+    int have = -1;
     for (int py = ys; py < ye; py++) {
-      const uint8_t *rows[4];
+      uint16_t sum[256] = {0};
       for (int j = 0; j < 4; j++) {
-        const int sy = (int)floor((py + (j + 0.5) / 4 - y) / scale);
-        rows[j] =
-            (sy >= 0 && sy < height) ? mask + (size_t)sy * (size_t)width : NULL;
+        const int sy = sample(py, j, y, scale, height);
+        if (sy < 0)
+          continue;
+        const uint8_t *row = mask + (size_t)sy * (size_t)width;
+        for (int k = 0; k < cw && sy != have; k++) {
+          const int *s = sx[k];
+          if (s[0] >= 0 && s[3] >= 0) { /* then the two between are too */
+            across[k] =
+                (uint16_t)(row[s[0]] + row[s[1]] + row[s[2]] + row[s[3]]);
+            continue;
+          }
+          across[k] = 0;
+          for (int i = 0; i < 4; i++)
+            across[k] += s[i] < 0 ? 0 : row[s[i]];
+        }
+        have = sy;
+        for (int k = 0; k < cw; k++)
+          sum[k] += across[k];
       }
-      if (!rows[0] && !rows[1] && !rows[2] && !rows[3])
-        continue;
       uint32_t *dst = &f->pixels[(size_t)py * (size_t)f->width + (size_t)cx];
       for (int k = 0; k < cw; k++) {
-        const int *col = sx[k];
-        unsigned sum = 0;
-        for (int j = 0; j < 4; j++) {
-          const uint8_t *row = rows[j];
-          if (!row)
-            continue;
-          for (int i = 0; i < 4; i++)
-            if (col[i] >= 0)
-              sum += row[col[i]];
-        }
-        if (!sum)
+        if (!sum[k])
           continue;
-        const unsigned cov = sum / 16;
+        const unsigned cov = sum[k] / 16;
         if (white && dst[k] == 0)
           dst[k] = cov | (cov << 8) | (cov << 16);
         else
@@ -114,17 +123,19 @@ struct face {
   int count, size;
   const char *chars; /* NULL for ' ' to '~' */
   uint8_t *masks;    /* unpacked, once */
+  size_t at[95];     /* where in masks each glyph's is */
 };
 
 static struct face text_face = {
-    glyphs, text_masks, sizeof(text_masks), 95, TEXT_SIZE, NULL, NULL};
+    glyphs, text_masks, sizeof(text_masks), 95, TEXT_SIZE, NULL, NULL, {0}};
 static struct face value_face = {value_glyphs,
                                  value_masks,
                                  sizeof(value_masks),
                                  sizeof(value_chars) - 1,
                                  VALUE_SIZE,
                                  value_chars,
-                                 NULL};
+                                 NULL,
+                                 {0}};
 
 /* Its glyph for c, or -1 if it has none. */
 static int glyph_of(const struct face *face, char c) {
@@ -140,12 +151,13 @@ static int glyph_of(const struct face *face, char c) {
  * ones: made smaller, a mask stays sharp, and made larger it does not. And for
  * any size of a line the small ones cannot draw, such as "90\xb0". */
 static struct face *face_for(const char *line, double size) {
-  bool all = true, needed = false;
+  bool needed = false;
   for (const char *c = line; *c; c++) {
-    all &= glyph_of(&value_face, *c) >= 0;
+    if (glyph_of(&value_face, *c) < 0)
+      return &text_face;
     needed |= glyph_of(&text_face, *c) < 0;
   }
-  return all && (size > TEXT_SIZE || needed) ? &value_face : &text_face;
+  return size > TEXT_SIZE || needed ? &value_face : &text_face;
 }
 
 static const struct glyph *glyph_in(const struct face *face, char c) {
@@ -171,8 +183,10 @@ static void text_at(const struct frame *f, double cx, double middle,
   struct face *face = face_for(line, size);
   if (!face->masks) {
     size_t total = 0;
-    for (int i = 0; i < face->count; i++)
+    for (int i = 0; i < face->count; i++) {
+      face->at[i] = total;
       total += (size_t)face->glyphs[i].width * (size_t)face->glyphs[i].height;
+    }
     face->masks = unpack(face->packed, face->packed_size, total);
     if (!face->masks)
       return;
@@ -186,11 +200,8 @@ static void text_at(const struct frame *f, double cx, double middle,
   double x = cx - advance * size / 2;
   for (const char *c = line; *c; c++) {
     const struct glyph *g = glyph_in(face, *c);
-    size_t at = 0;
-    for (const struct glyph *before = face->glyphs; before < g; before++)
-      at += (size_t)before->width * (size_t)before->height;
-    draw_mask(f, face->masks + at, g->width, g->height, x + g->left * scale,
-              baseline + g->top * scale, scale, colour);
+    draw_mask(f, face->masks + face->at[g - face->glyphs], g->width, g->height,
+              x + g->left * scale, baseline + g->top * scale, scale, colour);
     x += g->advance / 64.0 * scale;
   }
 }

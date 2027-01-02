@@ -36,6 +36,7 @@ check "the daemon, in a folder of its own, with screen processes and guests that
 check "a monitor's size, rate and place as Android 10, 15 and 17 write them, and what it is given back" "$BIN/monitor" "$T/monitor"
 check "the phone's buttons, and a headset's that is pulled out" "$BIN/keys"
 check "the menu's degree sign at every size, never a '?'" "$BIN/glyphs"
+check "the menu's shapes, and its text from kept lines, are what measuring every pixel gives" "$BIN/shapes"
 check "the keyboard and More, drawn from kept pictures, are what a new draw gives; the arrows pass the orientations that are off" "$BIN/kept"
 check "auto-rotate: no flicker between two ways up, and nothing on a table" "$BIN/tilt"
 check "Clawd's show, whole, on panels of every shape" "$BIN/show"

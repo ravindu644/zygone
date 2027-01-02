@@ -412,6 +412,9 @@ $(OUT)/host/floor: $(call our,host,src/android/floor.c tests/floor.c)
 $(OUT)/host/glyphs: $(call our,host,src/clawd/splash.c tests/glyphs.c)
 	$(CC_host) $(CFLAGS) $^ -lm -o $@
 
+$(OUT)/host/shapes: $(call our,host,src/server/draw.c src/clawd/splash.c tests/shapes.c)
+	$(CC_host) $(CFLAGS) $^ -lm -o $@
+
 $(OUT)/host/kept: $(call our,host,src/server/menu.c src/server/osk.c src/server/draw.c src/clawd/splash.c tests/kept.c)
 	$(CC_host) $(CFLAGS) $^ -lm -o $@
 
@@ -437,7 +440,7 @@ $(OUT)/host/tilt: $(call our,host,tests/tilt.c)
 	$(CC_host) $(CFLAGS) $^ -lm -o $@
 
 .PHONY: host
-host: $(addprefix $(OUT)/host/,fake-panel clawd hostile scaled ahead clipboard render floor glyphs kept show owner container daemon monitor keys tilt virgl-server)
+host: $(addprefix $(OUT)/host/,fake-panel clawd hostile scaled ahead clipboard render floor glyphs shapes kept show owner container daemon monitor keys tilt virgl-server)
 
 # For a phone, never released: a client whose picture is in a dma-heap's memory
 $(OUT)/phone/heap-client: $(call our,static64,tests/heap_client.c) $(call ext,static64,$(CLIENT_LIB))
