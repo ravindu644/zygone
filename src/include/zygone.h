@@ -99,6 +99,9 @@ struct screen_info {
  * comes from the monitor's EDID and the port, the same each time. */
 #define ANY_MONITOR -1
 bool screen_read(struct screen_info *screen, long long monitor);
+/* The monitor that is plugged in, or 0: one question, where the phone's own
+ * screen takes three more. */
+long long monitor_there(void);
 int android_turn(void); /* how far Android has turned the panel now, or -1 */
 /* Holds Android's rotation at turn while the guest is shown, and puts its
  * auto-rotate setting back as it was. Both need Android's UI up: release is
@@ -133,6 +136,8 @@ void floor_hold(const char *root);         /* again every time; cheap */
 void floor_release(const char *root);      /* what was there before */
 /* The same, for a daemon that was killed while it held it. */
 void floor_recover(const char *root);
+/* The clock of whichever CPU thread runs on, while it runs. */
+void floor_thread(int thread, bool hold);
 
 /* input/input.c */
 #define MAX_KEYS 8

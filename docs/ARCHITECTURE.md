@@ -384,24 +384,27 @@ on a phone with a render node.
   word, so one whose driver never says that it left cannot take the touchscreen away.
 
 - Zygone's menu (`menu.c`, designed in `docs/research/menu.md`) is two layers of its own above everything: a
-  handle on the glass's edge, `panel->button`, and the card it opens, `panel->menu`. They are drawn with
+  handle on the glass's edge, `panel->button`, and the page it opens, `panel->menu`, which is over all of the glass
+  and in its own pixels. What is on that page and where is one list, `menu_page()`'s, which is drawn, touched and
+  tested, and the page is drawn straight into the picture that Android shows, only where it changed. They are drawn with
   `draw.c`'s shapes and the splash's font, premultiplied, and moving the handle only moves its layer. `seat.c` gives
   them a finger that goes down on them before the guest or the touchpad sees one, because a guest that turned
   or scaled itself may have broken its own touch (`docs/research/guest-rotation.md`). `pointer.c` gives
   them the buttons of a mouse and of a real touchpad too. The guest still hears where the mouse is, as one that draws its
   cursor into its own picture (Weston, Sway without a cursor plane) would leave it standing at the last place it heard
-  of. Over the card and the keyboard, which cover the guest's cursor, `menu_pointer()` shows an arrow of Zygone's own on
+  of. Over the page and the keyboard, which cover the guest's cursor, `menu_pointer()` shows an arrow of Zygone's own on
   a layer above them all, `panel->pointer`, and a cursor surface of the guest's is left out. One that the
   touchscreen or a pen moves is the guest's everywhere and passes behind them (`pointer.behind`): in touchpad mode a
-  click opened the card, whose every touch is a tap on it, and nothing moved the mouse any more. A key asks for a
-  setting the way a line in the control pipe does, and the change comes back the same way. Where the handle
-  was put is kept as a setting too.
+  click opened the menu, whose every touch is a tap on it, and nothing moved the mouse any more. A key asks for a
+  setting the way a line in the control pipe does, and the change comes back the same way. Until it has, the page shows
+  what was asked for, and for a second at most. Where the handle was put is kept as a setting too, and so is that
+  somebody found the way back from a setting, which no line in the pipe can change.
 
 - Zygone's keyboard (`osk.c`, designed in `docs/research/osk.md`) is a third layer, `panel->keyboard`, docked
   at the bottom below the cursor. Its keys go through `keyboard_key()`, the path a plugged-in keyboard takes,
   so a client reads them with the US keymap it was given. Each finger on it is its own, for a layer key held
   while another finger types. While it is up, `toplevel_configure()` tells windows the height above it and
-  the menu's handle stays above it. It is the server's alone: More's row shows it without a round trip
+  the menu's handle stays above it. It is the server's alone: the menu's Input tab shows it without a round trip
   through `zygone`, and each visit starts with it hidden.
 
 It knows its panel only through `struct panel` (`panel.h`): `android.c` is a SurfaceFlinger layer,
@@ -428,6 +431,11 @@ guest went still or the visit ended (`floor.c`). `zygone check` names the node.
 | Exynos | `/sys/kernel/gpu/gpu_min_clock` | `gpu_max_clock` |
 
 The floor is the top clock. A lower one would cost less power, and has not been measured.
+
+The CPU has the same trouble with the menu: a tap is a few milliseconds of work on a thread that was asleep, which the
+scheduler puts on a slow clock. While the menu is there, `zygone` gives the screen process's main thread a floor of its
+own, `sched_setattr()` with a utilisation of 1024 (`floor_thread()`). It counts while that thread runs, and no clock is
+held while it sleeps. A kernel that has none (the A01's 4.9) says so in the log, once.
 
 ## Why not
 

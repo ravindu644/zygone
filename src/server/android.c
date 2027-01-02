@@ -162,8 +162,8 @@ static void leave(void *data) {
   tell(data, (struct screen_message){.type = SCREEN_LEAVE});
 }
 
-static void menu(void *data) {
-  tell(data, (struct screen_message){.type = SCREEN_MENU});
+static void menu(void *data, bool there) {
+  tell(data, (struct screen_message){.type = SCREEN_MENU, .value = there});
 }
 
 static void move(void *data) {
@@ -329,7 +329,11 @@ static bool obey(int control_fd, struct screen *screen) {
       server_add_device(screen->server, fd, message.keyboard, message.mouse);
     break;
   case CONTROL_MONITOR: /* asked of a guest on the phone's own screen too */
+    server_takeover(screen->server, message.takeover != 0);
     server_monitor(screen->server, message.monitor != 0, screen->on_monitor);
+    break;
+  case CONTROL_HINTED:
+    server_hinted(screen->server, message.hinted != 0);
     break;
   case CONTROL_MOUSE:
     server_mouse_speed(screen->server, message.speed);

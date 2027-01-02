@@ -357,6 +357,7 @@ pid_t virgl_start(int listen, bool again, int *alive) {
 void floor_hold(const char *root) { (void)root; }
 void floor_release(const char *root) { (void)root; }
 void floor_recover(const char *root) { (void)root; }
+void floor_thread(int thread, bool hold) { (void)thread, (void)hold; }
 void input_wake_touch(const struct input *input) { (void)input; }
 int clawd_run(const char *path, int seconds, const char *status);
 int clawd_run(const char *path, int seconds, const char *status) {

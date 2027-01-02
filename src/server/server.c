@@ -290,7 +290,6 @@ struct server *server_create(int listen_fd, struct panel *panel,
     return NULL;
   server->panel = panel;
   server->events = *events;
-  server->menu.tab = MENU_ZOOM; /* the one used most, the first time */
   wl_list_init(&server->toplevels);
   wl_list_init(&server->popups);
   wl_list_init(&server->callbacks);

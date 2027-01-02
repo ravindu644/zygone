@@ -19,7 +19,7 @@ check() { # NAME COMMAND...
 }
 not_in() { ! grep -i "$2" "$1"; } # FILE TEXT
 ended() { timeout 5 tail --pid=$SERVER -f /dev/null && wait $SERVER; }
-menus() { # LEAST MOST: how many pictures of the menu's card the panel got
+menus() { # LEAST MOST: how many pictures of the menu the panel got
     local n; n=$(sed -n 's/^frames .*, menu pictures \([0-9]*\),.*$/\1/p' "$T/log"); echo "menu pictures: ${n:-none}"
     [ "${n:-0}" -ge "$1" ] && [ "${n:-0}" -le "$2" ]
 }
@@ -37,7 +37,7 @@ check "a monitor's size, rate and place as Android 10, 15 and 17 write them, and
 check "the phone's buttons, and a headset's that is pulled out" "$BIN/keys"
 check "the menu's degree sign at every size, never a '?'" "$BIN/glyphs"
 check "the menu's shapes, and its text from kept lines, are what measuring every pixel gives" "$BIN/shapes"
-check "the keyboard and More, drawn from kept pictures, are what a new draw gives; the arrows pass the orientations that are off" "$BIN/kept"
+check "the menu's places on glasses of every shape; the menu and the keyboard drawn from what is kept are what a new draw gives; the keys pass what is off" "$BIN/kept"
 check "auto-rotate: no flicker between two ways up, and nothing on a table" "$BIN/tilt"
 check "Clawd's show, whole, on panels of every shape" "$BIN/show"
 check "Android's crash recovery: a mitigation in the last hour stops a takeover, read as Android writes it" \
@@ -129,16 +129,16 @@ HIDE=1 server
 check "Back to Android without a takeover: no frame, no touch, and both again after show" timeout 30 "$BIN/scaled" "$T/socket" "$T/image" "$T/touch" "$T/device" $W $H hidden $SERVER
 check "the server ends after it" ended
 MENU=1 TOP=40 server
-check "the menu's More: Return at the top, and the camera's lines for the window" timeout 30 "$BIN/scaled" "$T/socket" "$T/image" "$T/touch" "$T/device" $W $H more 40
+check "the menu: Back to Android, and the camera's lines for the window" timeout 30 "$BIN/scaled" "$T/socket" "$T/image" "$T/touch" "$T/device" $W $H more 40
 check "the server ends after it" ended
-check "Return asked for Android" grep -q "^leave$" "$T/log"
+check "it asked for Android" grep -q "^leave$" "$T/log"
 MENU=1 server
-check "More's list: 40 moves read at once, then Brightness at its bottom" timeout 30 "$BIN/scaled" "$T/socket" "$T/image" "$T/touch" "$T/device" $W $H scroll 0
+check "the menu: two taps on Brightness's plus that slide 40 times each, read at once" timeout 30 "$BIN/scaled" "$T/socket" "$T/image" "$T/touch" "$T/device" $W $H burst 0
 check "the server ends after it" ended
-check "the 40 moves were drawn a few times, not 40" menus 1 20
-check "Brightness's plus asked for 70 %, from 60" grep -q "^brightness 70$" "$T/log"
+check "they were drawn a few times, not 80" menus 1 8
+check "and asked for 80 %, from 60" grep -q "^brightness 80$" "$T/log"
 MENU=1 server
-check "Zygone's keyboard: from More, the window above it, Shift, Ctrl, a held layer, Caps, Hide" timeout 30 "$BIN/scaled" "$T/socket" "$T/image" "$T/touch" "$T/device" $W $H keyboard
+check "Zygone's keyboard: from the menu, the window above it, Shift, Ctrl, a held layer, Caps, Hide" timeout 30 "$BIN/scaled" "$T/socket" "$T/image" "$T/touch" "$T/device" $W $H keyboard
 check "the server ends after it" ended
 MENU=1 TURN=90 server
 check "Zygone's keyboard on a panel turned 90" timeout 30 "$BIN/scaled" "$T/socket" "$T/image" "$T/touch" "$T/device" $W $H keyboard 90
@@ -147,7 +147,7 @@ MENU=1 PRESSURE=1 server
 check "a touchscreen that opens every slot on a tap: one finger, and the menu's keys work" timeout 30 "$BIN/scaled" "$T/socket" "$T/image" "$T/touch" "$T/device" $W $H ghost
 check "the server ends after it" ended
 MONITOR=1 MENU=1 server
-check "More with a monitor plugged in: Move sends the desktop there, a mouse types on Zygone's keyboard, and Move brings it back" timeout 30 "$BIN/scaled" "$T/socket" "$T/image" "$T/touch" "$T/device" $W $H move
+check "the menu with a monitor plugged in: Move sends the desktop there, a mouse types on Zygone's keyboard, and Move brings it back" timeout 30 "$BIN/scaled" "$T/socket" "$T/image" "$T/touch" "$T/device" $W $H move
 check "the server ends after it" ended
 check "both were asked for, once each" sh -c 'test "$(grep "^moved" "$1")" = "moved to the monitor
 moved to the phone"' - "$T/log"
@@ -155,11 +155,12 @@ MENU=1 TOUCHPAD=1 PAD=$T/pad server
 check "the menu in touchpad mode: the touchscreen's mouse passes behind it and goes on after a click there, and a real mouse and touchpad use it" timeout 40 "$BIN/scaled" "$T/socket" "$T/image" "$T/touch" "$T/device" $W $H behind "$T/pad"
 check "the server ends after it" ended
 MENU=1 server
-check "the menu on the phone: its handle, a tap, Turn right, Close, by a finger and a mouse, and the window hears none of it" timeout 30 "$BIN/scaled" "$T/socket" "$T/image" "$T/touch" "$T/device" $W $H menu
+check "the menu on the phone: its handle, a tap, Zoom, the desktop behind it, Close, by a finger and a mouse, and the window hears none of it" timeout 30 "$BIN/scaled" "$T/socket" "$T/image" "$T/touch" "$T/device" $W $H menu
 check "the server ends after it" ended
 MENU=1 MONITOR=on server
-check "the menu on a monitor: its handle, a tap, Turn right, Close, by a finger and a mouse, and the window hears none of it" timeout 30 "$BIN/scaled" "$T/socket" "$T/image" "$T/touch" "$T/device" $W $H menu
+check "the menu on a monitor: its handle, a tap, Zoom, the desktop behind it, Close, by a finger and a mouse, and the window hears none of it" timeout 30 "$BIN/scaled" "$T/socket" "$T/image" "$T/touch" "$T/device" $W $H menu monitor
 check "the server ends after it" ended
+check "the way back need not be said again, which is kept once" sh -c 'test "$(grep "^hinted" "$1")" = "hinted 1"' - "$T/log"
 server
 check "damage that reaches outside the window and leaves part of it out: all of it is drawn" timeout 20 "$BIN/scaled" "$T/socket" "$T/image" "$T/touch" "$T/device" $W $H liar
 check "the server ends after it" ended

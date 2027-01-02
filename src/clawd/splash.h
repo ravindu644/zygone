@@ -24,6 +24,12 @@ void splash_text(uint32_t *pixels, int width, int height, double cx,
                  const char *line);
 /* How wide that line is at size, before room makes it smaller. */
 double splash_text_width(double size, const char *line);
+/* The name, its left end at x, its middle at y and size to the em, or the
+ * app's penguin, its top left at x, y and size tall. */
+void splash_name(uint32_t *pixels, int width, int height, double x, double y,
+                 double size, uint32_t colour);
+void splash_penguin(uint32_t *pixels, int width, int height, double x, double y,
+                    double size, uint32_t colour);
 /* A bar with round ends, long_ wide and thick tall, centred on cx and cy. */
 void splash_pill(uint32_t *pixels, int width, int height, double cx, double cy,
                  double long_, double thick, uint32_t colour);

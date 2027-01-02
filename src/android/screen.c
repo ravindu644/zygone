@@ -269,6 +269,11 @@ void monitor_release(void) {
 
 /* The size is the panel's own way up, whichever way Android has turned it:
  * Zygone's layer is turned back to it. */
+long long monitor_there(void) {
+  struct screen_info screen = {0};
+  return monitor_read(&screen, ANY_MONITOR) ? screen.monitor : 0;
+}
+
 bool screen_read(struct screen_info *screen, long long monitor) {
   char out[256], period[64];
   int density = 0;

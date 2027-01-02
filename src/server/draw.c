@@ -312,30 +312,6 @@ void draw_arc(const struct canvas *c, double cx, double cy, double radius,
   }
 }
 
-void draw_picture(const struct canvas *c, const struct canvas *src, int x,
-                  int y, int src_y, int rows) {
-  const int start = x < 0 ? -x : 0;
-  const int end = x + src->width > c->width ? c->width - x : src->width;
-  if (start >= end)
-    return;
-  const int n = end - start;
-  for (int row = 0; row < rows; row++) {
-    const int from = src_y + row, to = y + row;
-    if (from < 0 || from >= src->height || to < 0 || to >= c->height)
-      continue;
-    uint32_t *dst =
-        &c->pixels[(size_t)to * (size_t)c->width + (size_t)(x + start)];
-    const uint32_t *s =
-        &src->pixels[(size_t)from * (size_t)src->width + (size_t)start];
-    for (int px = 0; px < n; px++) {
-      const uint32_t colour = s[px];
-      if (!colour)
-        continue;
-      dst[px] = (colour >> 24) == 0xff ? colour : over(dst[px], colour);
-    }
-  }
-}
-
 double draw_text_width(double size, const char *line) {
   return splash_text_width(size, line);
 }
@@ -469,4 +445,36 @@ void draw_text(const struct canvas *c, double cx, double cy, double size,
         dst[x + px] = over(dst[x + px], scaled(colour, cover[px]));
     }
   }
+}
+
+/* The name or the penguin, size tall, in a picture as large as that needs, and
+ * then over the canvas as a line of text. */
+static void
+mark(const struct canvas *c,
+     void (*draw)(uint32_t *, int, int, double, double, double, uint32_t),
+     double x, double top, double size, double down, uint32_t colour) {
+  const int left = (int)floor(x), first = (int)floor(top),
+            w = (int)ceil(size * 4), h = (int)ceil(size * 2);
+  uint32_t *grey = w > 0 && h > 0 ? calloc((size_t)w * (size_t)h, 4) : NULL;
+  if (!grey)
+    return;
+  draw(grey, w, h, x - left, top - first + down, size, 0xffffffu);
+  for (int y = 0; y < h; y++)
+    for (int i = 0; i < w; i++) {
+      const unsigned cover = grey[y * w + i] & 0xff;
+      if (cover && first + y >= 0 && first + y < c->height && left + i >= 0 &&
+          left + i < c->width) {
+        uint32_t *pixel = &c->pixels[(first + y) * c->width + left + i];
+        *pixel = over(*pixel, scaled(colour, cover));
+      }
+    }
+  free(grey);
+}
+void draw_name(const struct canvas *c, double x, double y, double size,
+               uint32_t colour) {
+  mark(c, splash_name, x, y - size, size, size, colour);
+}
+void draw_penguin(const struct canvas *c, double x, double y, double tall,
+                  uint32_t colour) {
+  mark(c, splash_penguin, x, y, tall, 0, colour);
 }

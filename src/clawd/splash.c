@@ -214,24 +214,47 @@ static void text(const struct frame *f, double top, double size,
           f->width - 48 * f->u, colour, line);
 }
 
+/* Its baseline is where a browser puts it. */
+static void name_at(const struct frame *f, double x, double middle, double size,
+                    uint32_t colour) {
+  static uint8_t *name;
+  if (!name)
+    name = unpack(name_mask, sizeof(name_mask), NAME_WIDTH * NAME_HEIGHT);
+  const double scale = size / NAME_SIZE,
+               baseline = middle - LINE * size / 2 +
+                          (double)TEXT_ASCENT / TEXT_SIZE * size;
+  if (name)
+    draw_mask(f, name, NAME_WIDTH, NAME_HEIGHT, x, baseline + NAME_TOP * scale,
+              scale, colour);
+}
+
+void splash_name(uint32_t *pixels, int width, int height, double x, double y,
+                 double size, uint32_t colour) {
+  const struct frame f = frame(pixels, width, height);
+  name_at(&f, x, y, size, colour);
+}
+
+void splash_penguin(uint32_t *pixels, int width, int height, double x, double y,
+                    double size, uint32_t colour) {
+  static uint8_t *penguin;
+  const struct frame f = frame(pixels, width, height);
+  if (!penguin)
+    penguin = unpack(penguin_mask, sizeof(penguin_mask),
+                     PENGUIN_WIDTH * PENGUIN_HEIGHT);
+  if (penguin)
+    draw_mask(&f, penguin, PENGUIN_WIDTH, PENGUIN_HEIGHT, x, y,
+              size / PENGUIN_HEIGHT, colour);
+}
+
 void splash_still(uint32_t *pixels, int width, int height, const char *status) {
   const struct frame f = frame(pixels, width, height);
   for (size_t i = 0; i < (size_t)width * (size_t)height; i++)
     pixels[i] = 0;
 
-  static uint8_t *name;
-  if (!name)
-    name = unpack(name_mask, sizeof(name_mask), NAME_WIDTH * NAME_HEIGHT);
-  if (name) {
-    /* 40 to the em, on a line exactly 40 tall, its baseline where a browser
-     * puts it. */
-    const double size = 40 * f.u, scale = size / NAME_SIZE;
-    const double baseline = f.top + (size - LINE * size) / 2 +
-                            (double)TEXT_ASCENT / TEXT_SIZE * size;
-    draw_mask(&f, name, NAME_WIDTH, NAME_HEIGHT,
-              (width - NAME_WIDTH * scale) / 2, baseline + NAME_TOP * scale,
-              scale, NAME);
-  }
+  /* 40 to the em, on a line exactly 40 tall. */
+  const double size = 40 * f.u;
+  name_at(&f, (width - NAME_WIDTH * size / NAME_SIZE) / 2, f.top + size / 2,
+          size, NAME);
 
   text(&f, f.top + (40 + 36 + 3 + 16) * f.u, 13 * f.u, STATUS, status);
   text(&f, height - (44 + 12 * LINE) * f.u, 12 * f.u, HINT,

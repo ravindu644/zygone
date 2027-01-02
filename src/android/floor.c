@@ -10,9 +10,12 @@
  */
 #include "zygone.h"
 
+#include <errno.h>
 #include <fcntl.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 /* Only nodes seen working on a phone. top is the value, or the node that has
@@ -150,4 +153,29 @@ void floor_release(const char *root) {
     return;
   set(root, floors[held].node, before);
   held = -1;
+}
+
+/* A CPU's governor judges by load too, and a tap on the menu is over before it
+ * sees any: a Galaxy A16 drew it at 0.7 of 2.4 GHz, in twice the time. This
+ * counts only while the thread runs, so a menu that nobody touches costs
+ * nothing. */
+void floor_thread(int thread, bool hold) {
+  static bool warned;
+  const struct { /* struct sched_attr: libcs have an older one, or none */
+    uint32_t size, policy;
+    uint64_t flags;
+    int32_t nice;
+    uint32_t priority;
+    uint64_t deadline[3];
+    uint32_t least, most;
+  } clamp = {.size = sizeof(clamp),
+             .flags = 0x08 | 0x10 | 0x20, /* keep all else, set least */
+             .least = hold ? 1024 : 0};   /* of 1024: all there is */
+  if (syscall(SYS_sched_setattr, thread, &clamp, 0) == 0 || warned)
+    return;
+  warned = true;
+  fprintf(stderr, "the menu is drawn at whatever clock the CPU is at: %s\n",
+          errno == E2BIG || errno == EINVAL || errno == EOPNOTSUPP
+              ? "this kernel has no floor for it"
+              : strerror(errno));
 }

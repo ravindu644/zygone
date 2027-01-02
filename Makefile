@@ -82,7 +82,7 @@ GENERATED := $(addprefix $(GEN)/,config.h wayland-version.h wayland-protocol.c w
 	pointer-constraints-unstable-v1-server-protocol.h pointer-gestures-unstable-v1-protocol.c \
 	pointer-gestures-unstable-v1-client-protocol.h pointer-gestures-unstable-v1-server-protocol.h)
 
-SERVER_SRCS := $(addprefix src/server/,server.c surface.c shell.c seat.c pointer.c touchpad.c keyboard.c output.c dmabuf.c kgsl.c direct.c presentation.c viewporter.c fractional.c single_pixel.c constraints.c gestures.c data.c settings.c draw.c menu.c osk.c render.c ring.c) src/clawd/splash.c
+SERVER_SRCS := $(addprefix src/server/,server.c surface.c shell.c seat.c pointer.c touchpad.c keyboard.c output.c dmabuf.c kgsl.c direct.c presentation.c viewporter.c fractional.c single_pixel.c constraints.c gestures.c data.c settings.c draw.c menu.c menu_page.c osk.c render.c ring.c) src/clawd/splash.c
 SERVER_LIB := $(addprefix $(WAYLAND)/src/,wayland-server.c event-loop.c connection.c \
 	wayland-os.c wayland-util.c) $(GEN)/wayland-shm.c $(GEN)/wayland-protocol.c $(GEN)/xdg-shell-protocol.c $(GEN)/linux-dmabuf-protocol.c $(GEN)/presentation-time-protocol.c \
 	$(GEN)/viewporter-protocol.c $(GEN)/fractional-scale-v1-protocol.c $(GEN)/single-pixel-buffer-v1-protocol.c $(GEN)/pointer-constraints-unstable-v1-protocol.c \
@@ -325,10 +325,12 @@ ZYGONE_SRCS := src/main.c src/cli/check.c src/cli/options.c src/core/proc.c src/
 	src/android/screen.c src/android/takeover.c src/android/floor.c src/input/input.c src/session/session.c src/session/virgl.c src/session/owner.c src/clawd/clawd.c src/clawd/show.c src/clawd/splash.c
 
 # A change of flags is not tracked, so a stamp that is written only when the commit changes makes
-# main.o, the one that prints GIT_REV, build again
+# main.o and the menu's, which say GIT_REV, build again
 $(OUT)/git-rev: FORCE
 	@mkdir -p $(OUT) && echo $(GIT_REV) | cmp -s - $@ || echo $(GIT_REV) > $@
 FORCE:
+
+$(foreach p,$(PLATFORMS),$(call our,$(p),src/server/menu.c)): $(OUT)/git-rev
 
 define zygone
 $(call our,$(1),src/main.c): $(OUT)/git-rev
@@ -394,7 +396,7 @@ $(OUT)/host/clawd: $(call our,host,src/clawd/clawd.c src/clawd/show.c src/clawd/
 $(OUT)/host/hostile: $(call our,host,tests/hostile.c) $(call ext,host,$(CLIENT_LIB))
 	$(CC_host) $(CFLAGS) $^ $(OUT)/host/libffi.a -pthread -lm -o $@
 
-$(OUT)/host/scaled: $(call our,host,tests/scaled.c) $(call ext,host,$(CLIENT_LIB))
+$(OUT)/host/scaled: $(call our,host,src/server/menu_page.c tests/scaled.c) $(call ext,host,$(CLIENT_LIB))
 	$(CC_host) $(CFLAGS) $^ $(OUT)/host/libffi.a -pthread -lm -o $@
 
 $(OUT)/host/ahead: $(call our,host,tests/ahead.c) $(call ext,host,$(CLIENT_LIB))
@@ -415,7 +417,7 @@ $(OUT)/host/glyphs: $(call our,host,src/clawd/splash.c tests/glyphs.c)
 $(OUT)/host/shapes: $(call our,host,src/server/draw.c src/clawd/splash.c tests/shapes.c)
 	$(CC_host) $(CFLAGS) $^ -lm -o $@
 
-$(OUT)/host/kept: $(call our,host,src/server/menu.c src/server/osk.c src/server/draw.c src/clawd/splash.c tests/kept.c)
+$(OUT)/host/kept: $(call our,host,src/server/menu.c src/server/menu_page.c src/server/osk.c src/server/ring.c src/server/draw.c src/clawd/splash.c tests/kept.c)
 	$(CC_host) $(CFLAGS) $^ -lm -o $@
 
 $(OUT)/host/show: $(call our,host,src/clawd/show.c tests/show.c)
@@ -465,7 +467,7 @@ FUZZ_CC ?= clang
 FUZZ_FLAGS ?= -fsanitize=fuzzer-no-link,address,undefined,float-cast-overflow -fno-sanitize-recover=all \
 	-fsanitize-ignorelist=tests/fuzz/ignore.txt
 FUZZ_LINK ?= -fsanitize=fuzzer,address,undefined
-FUZZ_CFLAGS := -O2 -g -fno-omit-frame-pointer -D_GNU_SOURCE $(INC_host)
+FUZZ_CFLAGS := -O2 -g -fno-omit-frame-pointer -D_GNU_SOURCE -DZG_GIT_REV='"$(GIT_REV)"' $(INC_host)
 FUZZERS := $(addprefix $(FUZZ)/,wayland bytes settings input daemon)
 
 $(FUZZ)/ext/%.o: %.c tests/fuzz/shim.h $(GENERATED) $(OUT)/host/libffi.a

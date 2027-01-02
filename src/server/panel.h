@@ -25,6 +25,18 @@ struct shown {
   bool copied; /* set by show(): its GPU drew it into a picture of its own */
 };
 
+struct canvas; /* draw.h */
+/* The menu's picture: as large as the glass and in its pixels, so that no zoom
+ * enlarges it. */
+struct sheet {
+  int width, height; /* the glass's, turned as the guest is */
+  uint32_t number;   /* of what menu_canvas()'s has now, or 0 when it was not
+                        asked for: the one before goes on */
+  bool opaque;       /* nothing is seen through it */
+  bool hidden;       /* not yet shown, only made ready */
+  bool spare;        /* not shown either: it is one for later */
+};
+
 /* Where the picture goes: a SurfaceFlinger layer on a phone, a file in the
  * tests. */
 struct panel {
@@ -81,14 +93,18 @@ struct panel {
    * pixels, for one of the panel's. */
   void (*cursor)(struct panel *panel, const uint32_t *pixels, int width,
                  int height, int x, int y, double density);
-  /* Above everything: Zygone's menu. As cursor(), but drawn at density pixels
-   * to the panel's one, the zoom, so a zoomed panel does not enlarge it: width
-   * and height are the picture's, x and y the panel's. NULL where the panel
-   * cannot show it. */
-  void (*menu)(struct panel *panel, const uint32_t *pixels, int width,
-               int height, int x, int y, double density);
-  /* Above the picture, below the cursor: Zygone's keyboard. As menu(), and
-   * NULL where menu is. */
+  /* Above everything: Zygone's menu, or none. NULL where the panel cannot show
+   * it. menu_canvas() gives what the next one is drawn on, maybe wider than it,
+   * and has is the number of the sheet that is on it from before, or 0: all
+   * that is different since has to be drawn. menu() has to follow. spare: to
+   * draw ahead, and false when there is none for that, or no memory. */
+  bool (*menu_canvas)(struct panel *panel, int width, int height, bool spare,
+                      struct canvas *canvas, uint32_t *has);
+  void (*menu)(struct panel *panel, const struct sheet *sheet);
+  /* Above the picture, below the cursor: Zygone's keyboard. As cursor(), but
+   * drawn at density pixels to the panel's one, the zoom, so a zoomed panel
+   * does not enlarge it: width and height are the picture's, x and y the
+   * panel's. NULL where menu is. */
   void (*keyboard)(struct panel *panel, const uint32_t *pixels, int width,
                    int height, int x, int y, double density);
   /* Above that: the handle that opens the menu. NULL where menu is. */

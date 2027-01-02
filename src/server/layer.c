@@ -7,6 +7,7 @@
  * whoever gets one looks at those. So we let Android allocate one of the same
  * shape, and put the guest's dma-buf into a copy of its handle. */
 #include "layer.h"
+#include "draw.h"
 #include "ring.h"
 
 #include <EGL/egl.h>
@@ -1285,10 +1286,11 @@ static struct overlay {
   bool shown;
   int width, height; /* of made */
   AHardwareBuffer *made[RING_SIZE];
-  struct ring ring; /* under ring_mutex, and set too */
-  unsigned int set; /* counts the sizes they had */
-  int given;        /* the one Android got last, or -1 */
-  bool said;        /* that Android held them all, once a set */
+  struct ring ring;        /* under ring_mutex, and set too */
+  unsigned int set;        /* counts the sizes they had */
+  int given;               /* the one Android got last, or -1 */
+  bool said;               /* that Android held them all, once a set */
+  uint32_t has[RING_SIZE]; /* Z_MENU: the number of the sheet that is in it */
 } overlays[OVERLAYS];
 
 /* As posted_done(): context is the picture before, of which layer and set. */
@@ -1308,6 +1310,7 @@ static void overlay_free(struct overlay *o) {
     if (o->made[i])
       AHardwareBuffer_release(o->made[i]);
     o->made[i] = NULL;
+    o->has[i] = 0;
   }
   o->width = o->height = 0;
   o->given = -1;
@@ -1318,34 +1321,31 @@ static void overlay_free(struct overlay *o) {
   pthread_mutex_unlock(&ring_mutex);
 }
 
-/* pixels in a picture for Android, allocated if *buffer is NULL. */
-static bool overlay_fill(AHardwareBuffer **buffer, const uint32_t *pixels,
-                         int width, int height) {
-  AHardwareBuffer_Desc desc = {.width = (uint32_t)width,
-                               .height = (uint32_t)height,
-                               .layers = 1,
-                               .format = AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM,
-                               .usage =
-                                   AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE |
-                                   AHARDWAREBUFFER_USAGE_COMPOSER_OVERLAY |
-                                   AHARDWAREBUFFER_USAGE_CPU_WRITE_RARELY};
+/* The pixels of a picture for Android, until overlay_unlock(), or NULL. It is
+ * allocated if *buffer is NULL. cpu is what they are for: read too, they are in
+ * memory that the CPU reads fast. */
+static uint32_t *overlay_lock(AHardwareBuffer **buffer, int width, int height,
+                              uint64_t cpu, int *stride) {
+  AHardwareBuffer_Desc desc = {
+      .width = (uint32_t)width,
+      .height = (uint32_t)height,
+      .layers = 1,
+      .format = AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM,
+      .usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE |
+               AHARDWAREBUFFER_USAGE_COMPOSER_OVERLAY | cpu};
   uint32_t *to = NULL;
   if ((!*buffer && AHardwareBuffer_allocate(&desc, buffer) != 0) ||
-      AHardwareBuffer_lock(*buffer, AHARDWAREBUFFER_USAGE_CPU_WRITE_RARELY, -1,
-                           NULL, (void **)&to) != 0) {
+      AHardwareBuffer_lock(*buffer, cpu, -1, NULL, (void **)&to) != 0) {
     LOGE("no %dx%d picture for a layer of Zygone's own", width, height);
-    return false;
+    return NULL;
   }
   AHardwareBuffer_describe(*buffer, &desc);
-  for (int row = 0; row < height; row++)
-    memcpy(to + (size_t)row * desc.stride, pixels + (size_t)row * (size_t)width,
-           (size_t)width * 4);
-  AHardwareBuffer_unlock(*buffer, NULL);
-  return true;
+  *stride = (int)desc.stride;
+  return to;
 }
 
-static void overlay_draw(ASurfaceTransaction *t, struct overlay *o,
-                         const uint32_t *pixels, int width, int height) {
+/* One of the layer's pictures of that size that is not away, or -1. */
+static int overlay_take(struct overlay *o, int width, int height) {
   if (o->width != width || o->height != height) {
     overlay_free(o);
     o->width = width;
@@ -1353,31 +1353,57 @@ static void overlay_draw(ASurfaceTransaction *t, struct overlay *o,
   }
   pthread_mutex_lock(&ring_mutex);
   const int which = ring_take(&o->ring, &(struct rect){0});
-  const uintptr_t set = SET_NUMBER(o->set);
   pthread_mutex_unlock(&ring_mutex);
-  /* The guest's frames would wait for one to come back: up to 30 ms on the S10
-   * while More scrolled. This one is new instead. */
+  return which;
+}
+/* Not given to Android after all. */
+static void overlay_back(struct overlay *o, int which) {
+  if (which < 0)
+    return;
+  pthread_mutex_lock(&ring_mutex);
+  ring_back(&o->ring, which);
+  pthread_mutex_unlock(&ring_mutex);
+}
+
+/* The guest's frames would wait for one to come back: up to 30 ms on the S10
+ * while the menu scrolled. With which -1, buffer is a new one instead. */
+static void overlay_give(ASurfaceTransaction *t, struct overlay *o, int which,
+                         AHardwareBuffer *buffer) {
   if (which < 0 && !o->said) {
     LOGE("Android holds all %d pictures of Zygone's layer %d, %dx%d: a new one "
          "for each redraw until one is back",
-         RING_SIZE, (int)(o - overlays), width, height);
+         RING_SIZE, (int)(o - overlays), o->width, o->height);
     o->said = true;
   }
+  pthread_mutex_lock(&ring_mutex);
+  const uintptr_t set = SET_NUMBER(o->set);
+  pthread_mutex_unlock(&ring_mutex);
+  ASurfaceTransaction_setBuffer(t, o->layer, buffer, -1);
+  if (o->given >= 0)
+    ASurfaceTransaction_setOnComplete(
+        t,
+        (void *)((set * OVERLAYS + (uintptr_t)(o - overlays)) * RING_SIZE +
+                 (uintptr_t)o->given),
+        overlay_done);
+  o->given = which;
+}
+
+static void overlay_draw(ASurfaceTransaction *t, struct overlay *o,
+                         const uint32_t *pixels, int width, int height) {
+  const int which = overlay_take(o, width, height);
+  int stride;
   AHardwareBuffer *extra = NULL,
                   **buffer = which < 0 ? &extra : &o->made[which];
-  if (overlay_fill(buffer, pixels, width, height)) {
-    ASurfaceTransaction_setBuffer(t, o->layer, *buffer, -1);
-    if (o->given >= 0)
-      ASurfaceTransaction_setOnComplete(
-          t,
-          (void *)((set * OVERLAYS + (uintptr_t)(o - overlays)) * RING_SIZE +
-                   (uintptr_t)o->given),
-          overlay_done);
-    o->given = which;
-  } else if (which >= 0) {
-    pthread_mutex_lock(&ring_mutex);
-    ring_back(&o->ring, which);
-    pthread_mutex_unlock(&ring_mutex);
+  uint32_t *const to = overlay_lock(
+      buffer, width, height, AHARDWAREBUFFER_USAGE_CPU_WRITE_RARELY, &stride);
+  if (to) {
+    for (int row = 0; row < height; row++)
+      memcpy(to + (size_t)row * (size_t)stride,
+             pixels + (size_t)row * (size_t)width, (size_t)width * 4);
+    AHardwareBuffer_unlock(*buffer, NULL);
+    overlay_give(t, o, which, *buffer);
+  } else {
+    overlay_back(o, which);
   }
   if (extra)
     AHardwareBuffer_release(extra); /* the transaction has its own hold */
@@ -1414,9 +1440,73 @@ static void cursor(struct panel *panel, const uint32_t *pixels, int width,
   overlay(Z_CURSOR, panel, pixels, width, height, x, y, density);
 }
 
-static void menu(struct panel *panel, const uint32_t *pixels, int width,
-                 int height, int x, int y, double density) {
-  overlay(Z_MENU, panel, pixels, width, height, x, y, density);
+/* The menu draws where Android shows it: a copy of a whole page took longer
+ * than most of the rest of a tap. Between these two calls it is this one's. */
+static struct {
+  int which;
+  AHardwareBuffer *extra;
+} sheet_in;
+
+static bool menu_canvas(struct panel *panel, int width, int height, bool spare,
+                        struct canvas *canvas, uint32_t *has) {
+  (void)panel;
+  struct overlay *o = &overlays[Z_MENU - Z_KEYBOARD];
+  const int which = overlay_take(o, width, height);
+  if (which < 0 && spare)
+    return false;
+  int stride;
+  uint32_t *const pixels =
+      overlay_lock(which < 0 ? &sheet_in.extra : &o->made[which], width, height,
+                   AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN |
+                       AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN,
+                   &stride);
+  if (!pixels) {
+    overlay_back(o, which);
+    if (sheet_in.extra)
+      AHardwareBuffer_release(sheet_in.extra);
+    sheet_in.extra = NULL;
+    return false;
+  }
+  sheet_in.which = which;
+  *has = which < 0 ? 0 : o->has[which];
+  *canvas = (struct canvas){pixels, stride, height};
+  return true;
+}
+
+static void menu(struct panel *panel, const struct sheet *sheet) {
+  struct overlay *o = &overlays[Z_MENU - Z_KEYBOARD];
+  if (!sheet) {
+    overlay(Z_MENU, panel, NULL, 0, 0, 0, 0, 1);
+    return;
+  }
+  const int which = sheet_in.which;
+  AHardwareBuffer *const buffer = which < 0 ? sheet_in.extra : o->made[which];
+  if (sheet->number) {
+    AHardwareBuffer_unlock(buffer, NULL);
+    if (which >= 0)
+      o->has[which] = sheet->number;
+  }
+  if (sheet->spare) {
+    overlay_back(o, which);
+    return;
+  }
+  ASurfaceTransaction *t = ASurfaceTransaction_create();
+  if (sheet->number)
+    overlay_give(t, o, which, buffer);
+  const ARect from = {0, 0, sheet->width, sheet->height},
+              to = {0, panel->top, panel->glass.width,
+                    panel->top + panel->glass.height};
+  ASurfaceTransaction_setGeometry(t, o->layer, &from, &to, transform(panel));
+  ASurfaceTransaction_setZOrder(t, o->layer, Z_MENU);
+  ASurfaceTransaction_setBufferTransparency(
+      t, o->layer, sheet->opaque ? OPAQUE : TRANSLUCENT);
+  ASurfaceTransaction_setVisibility(t, o->layer, !sheet->hidden);
+  ASurfaceTransaction_apply(t);
+  ASurfaceTransaction_delete(t);
+  o->shown = true;
+  if (sheet_in.extra)
+    AHardwareBuffer_release(sheet_in.extra); /* the transaction holds it */
+  sheet_in.extra = NULL;
 }
 
 static void button(struct panel *panel, const uint32_t *pixels, int width,
@@ -1514,6 +1604,7 @@ void layer_init(struct panel *panel, ANativeWindow *on) {
       overlays[Z_MENU - Z_KEYBOARD].layer &&
       overlays[Z_BUTTON - Z_KEYBOARD].layer &&
       overlays[Z_POINTER - Z_KEYBOARD].layer) {
+    panel->menu_canvas = menu_canvas;
     panel->menu = menu;
     panel->button = button;
     panel->pointer = pointer;

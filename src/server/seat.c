@@ -175,8 +175,6 @@ static void from_glass(const struct panel *panel, double at_x, double of_x,
 
 static void end_packet(struct touch_device *device) {
   struct server *server = device->server;
-  if (server->events.active)
-    server->events.active(server->events.data, true);
   if (device->shape.width) {
     end_pad_packet(device);
     return;
@@ -329,9 +327,12 @@ static void handle(struct touch_device *device, const struct input_event *event,
                    bool send) {
   device->time = event_ms(device, event);
   if (event->type == EV_SYN && event->code == SYN_REPORT) {
-    if (send)
+    if (send) {
+      struct server *server = device->server;
       end_packet(device);
-    else /* a finger that rests on the dark panel is no touch when it wakes */
+      if (server->events.active) /* half a ms of calls: nobody waits for it */
+        server->events.active(server->events.data, true);
+    } else /* a finger that rests on the dark panel is no touch when it wakes */
       for (int i = 0; i < MAX_FINGERS; i++)
         device->fingers[i].changed = device->fingers[i].touching = false,
         device->fingers[i].id = -1;
@@ -566,7 +567,7 @@ static void pen_event(struct server *server, int fd, struct pen_device *pen,
 
 /* Keyboards, mice, touchpads and pens */
 
-/* A worn switch bounces: one click came as two, and the second closed the card
+/* A worn switch bounces: one click came as two, and the second closed the menu
  * that the first had opened. libinput's way and numbers: a change is told at
  * once, and what comes within BOUNCE_MS after it only once it has held for as
  * long. Such a switch may also let go for a moment while it is held. After the

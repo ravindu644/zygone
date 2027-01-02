@@ -119,7 +119,7 @@ root. Update Zygone.
 or its tile, or run `/data/local/zygone/bin/zygone show`.
 
 **Holding Volume Down does not go back to Android.** It takes 5 whole seconds. The key is the desktop's volume too, and
-a shorter hold only turns that down a step. The quicker way is the bar on the screen's edge, then More, then Return.
+a shorter hold only turns that down a step. The quicker way is the bar on the screen's edge, then Android, then Back to Android.
 If 5 seconds do nothing either, look for `Volume Down` in `/data/local/zygone/log`: Zygone writes it whenever a hold was
 long enough. If it is missing, [report it](#report-a-bug).
 
@@ -205,7 +205,7 @@ kbase and vgem loaded. The cause is not known. vkcube straight on Zygone showed 
 ## Touch and the mouse
 
 **A finger held on XFCE's desktop opens no menu.** Plain touch has no mouse buttons. Switch to touchpad mode
-(Zygone's menu, Touch, Touchpad, or a four-finger tap) and tap with two fingers for the right button. See
+(Zygone's menu, Input, Touchpad, or a four-finger tap) and tap with two fingers for the right button. See
 [Touch, mouse and keyboard](INPUT.md#the-touchscreen-as-a-touchpad).
 
 **A pinch does not zoom the whole screen.** Zygone has no magnifier. In touchpad mode it hands a pinch to the program
@@ -216,7 +216,7 @@ To have everything larger, use Zoom in [Zygone's menu](INPUT.md#zygones-menu).
 [Inside XFCE](desktops/xfce/README.md#inside-xfce).
 
 **The desktop's mouse speed setting does nothing.** A desktop inside Zygone cannot read the mouse itself.
-Use Speed in [Zygone's menu](INPUT.md#the-mouses-speed).
+Use Mouse speed in [Zygone's menu](INPUT.md#the-mouses-speed).
 
 ## Sound
 

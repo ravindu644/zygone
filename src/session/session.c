@@ -39,6 +39,7 @@
 #define TURNS ZG_DIR "/turns"     /* those the arrows leave out, as bits */
 #define MONITOR ZG_DIR "/monitor" /* the one the guest was moved to last */
 #define BUTTON ZG_DIR "/button"   /* where the menu's button was put */
+#define HINTED ZG_DIR "/hinted"   /* 1: the menu need not say how to go back */
 #define CUTOUT ZG_DIR "/cutout"   /* 1: the picture goes under the camera */
 #define REFRESH ZG_DIR "/refresh" /* the rate picked for takeovers, in Hz */
 #define REQUEST ZG_DIR "/request" /* what `zygone takeover` asks the daemon */
@@ -133,7 +134,8 @@ static bool keep_setting(int kind, int value) {
       : kind == CONTROL_REFRESH && value >= REFRESH_LEAST &&
               value <= REFRESH_MOST
           ? REFRESH
-          : NULL;
+      : kind == CONTROL_HINTED && (value == 0 || value == 1) ? HINTED
+                                                             : NULL;
   return path && keep_number(path, value);
 }
 
@@ -235,7 +237,8 @@ static void send_mouse(int screen_fd) {
                          zoom = {.type = CONTROL_ZOOM},
                          button = {.type = CONTROL_BUTTON},
                          cutout = {.type = CONTROL_CUTOUT},
-                         refresh = {.type = CONTROL_REFRESH};
+                         refresh = {.type = CONTROL_REFRESH},
+                         hinted = {.type = CONTROL_HINTED};
   if (kept(MOUSE, &speed.speed))
     send_fd(screen_fd, &speed, sizeof(speed), -1);
   if (kept(TOUCHPAD, &pad.touchpad))
@@ -254,6 +257,8 @@ static void send_mouse(int screen_fd) {
     send_fd(screen_fd, &cutout, sizeof(cutout), -1);
   if (kept(REFRESH, &refresh.refresh))
     send_fd(screen_fd, &refresh, sizeof(refresh), -1);
+  if (kept(HINTED, &hinted.hinted))
+    send_fd(screen_fd, &hinted, sizeof(hinted), -1);
 }
 
 /* Only the one that was asked for. A tap of four fingers makes the touchscreen
@@ -268,7 +273,8 @@ static void send_setting(int screen_fd, int kind, int value) {
                                           .zoom = value,
                                           .button = value,
                                           .cutout = value,
-                                          .refresh = value};
+                                          .refresh = value,
+                                          .hinted = value};
   send_fd(screen_fd, &message, sizeof(message), -1);
 }
 
@@ -973,10 +979,13 @@ static enum end visit(struct daemon *d, int first) {
       continue;
     }
     if (message.type == SCREEN_MENU) {
-      struct screen_info any;
-      const struct control_message there = {
-          .type = CONTROL_MONITOR,
-          .monitor = !ours && screen_read(&any, ANY_MONITOR) ? any.monitor : 0};
+      floor_thread(pid, message.value != 0);
+      if (!message.value)
+        continue;
+      const struct control_message there = {.type = CONTROL_MONITOR,
+                                            .takeover = ours,
+                                            .monitor =
+                                                ours ? 0 : monitor_there()};
       send_fd(pair[0], &there, sizeof(there), -1);
       continue;
     }

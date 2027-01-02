@@ -58,7 +58,7 @@ static void usage(FILE *to) {
       "  auto-rotate on|off        The picture turns with the phone. Turned by "
       "hand, it\n"
       "                            stops that\n"
-      "  orientations LIST         Those that the menu's arrows turn to, all "
+      "  orientations LIST         Those that the menu's Rotate goes to, all "
       "at first:\n"
       "                            90,270 leaves out 0 and 180\n"
       "  scale PERCENT             Show the picture larger, 50 to 300, 100 at "

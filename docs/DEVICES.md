@@ -202,7 +202,7 @@ Two minutes, with a desktop shown and Android's UI on. Each step found a bug on 
 2. In a root shell, `screencap -p /sdcard/zygone.png`. Android stays up, and the picture's colours are the
    panel's.
 3. Open Zygone's menu from the screen's edge and tap a tab or two.
-4. Back to Android in the menu's More, then `/data/local/zygone/bin/zygone show`. The desktop comes back as it
+4. Back to Android in the menu's Android tab, then `/data/local/zygone/bin/zygone show`. The desktop comes back as it
    was.
 5. Send `/data/local/zygone/log` and what `logcat -d -s zygone` prints. In the second, the line that begins with
    "the guest's memory" or "this phone" says whether a GPU desktop is shown without a copy on this phone.

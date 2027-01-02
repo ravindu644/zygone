@@ -125,7 +125,7 @@ static double limit(double value, int size) {
 }
 
 /* Whether the menu or the keyboard gets the mouse there. Not one that the
- * touchscreen moves: a click opened the card, whose every touch is a tap on it,
+ * touchscreen moves: a click opened the menu, whose every touch is a tap on it,
  * and so nothing moved the mouse any more. */
 static bool ours_at(const struct server *server) {
   const struct pointer *pointer = &server->pointer;
@@ -178,7 +178,7 @@ void pointer_button(struct server *server, uint32_t button, bool down) {
     else
       osk_lift(server, PEN_FINGER);
     pointer->menu = pointer->keys = false;
-    pointer_motion(server, 0, 0); /* the card may have closed */
+    pointer_motion(server, 0, 0); /* the menu may have closed */
     return;
   }
   if (down && !pointer->buttons && ours_at(server)) {

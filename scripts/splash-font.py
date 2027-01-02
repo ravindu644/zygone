@@ -4,20 +4,25 @@
 """Writes src/clawd/cantarell.h: the splash's type, Cantarell (SIL Open Font License, see
 src/clawd/OFL-Cantarell.txt), as 8-bit coverage masks, so the phone needs no font library.
 
-usage: splash-font.py REGULAR.otf BOLD.otf > src/clawd/cantarell.h
+And the penguin of the app's tile, app/res/drawable/tile.xml, as one more.
+
+usage, from the top of the repository: scripts/splash-font.py REGULAR.otf BOLD.otf > src/clawd/cantarell.h
 Fedora: /usr/share/fonts/abattis-cantarell-fonts/Cantarell-{Regular,Bold}.otf
 
 Each mask is run-length coded: pairs of (run, coverage), a run of 1 to 255 pixels."""
+import re
 import sys
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 TEXT_SIZE = 48  # pixels to the em; the splash scales from here
 NAME_SIZE = 160
 NAME = "Zygone"
-# The menu's values ("100%", "90\u00b0") are drawn up to about 110 pixels tall: from masks
-# this large they are only ever made smaller, which keeps them sharp.
+# The menu's values ("100%", "90\u00b0") and the titles of its tabs are drawn up to about 120
+# pixels tall: from masks this large they are only ever made smaller, which keeps them sharp.
 VALUE_SIZE = 128
-VALUE = "0123456789%\u00b0"
+VALUE = "0123456789%\u00b0" + "".join(sorted(set("ScreenRotationInputAndroidMore")))
+# 55 by 68 u in the menu, on a glass 1440 wide: the same.
+PENGUIN_HEIGHT = 272
 
 
 def mask(font, text):
@@ -25,6 +30,23 @@ def mask(font, text):
     image = Image.new("L", (max(right - left, 1), max(bottom - top, 1)), 0)
     ImageDraw.Draw(image).text((-left, -top), text, font=font, fill=255, anchor="ls")
     return left, top, image
+
+
+def penguin():
+    """tile.xml's one path of straight lines, even-odd: each closed part turns over what is under it."""
+    path = re.search(r'pathData="([^"]*)"', open("app/res/drawable/tile.xml").read())[1]
+    parts = [[tuple(float(n) for n in point.split()) for point in re.split("[ML]", part) if point]
+             for part in re.split("[zZ]", path) if part.strip()]
+    left, top = (min(p[i] for part in parts for p in part) for i in (0, 1))
+    right, bottom = (max(p[i] for part in parts for p in part) for i in (0, 1))
+    scale = PENGUIN_HEIGHT / (bottom - top)
+    size = (round((right - left) * scale), PENGUIN_HEIGHT)
+    image = Image.new("1", (size[0] * 8, size[1] * 8), 0)
+    for part in parts:
+        one = Image.new("1", image.size, 0)
+        ImageDraw.Draw(one).polygon([((x - left) * scale * 8, (y - top) * scale * 8) for x, y in part], fill=1)
+        image = ImageChops.logical_xor(image, one)
+    return image.convert("L").resize(size, Image.Resampling.BOX)
 
 
 def rle(image):
@@ -78,16 +100,19 @@ def main():
         print("    {%d, %d, %d, %d, %d, %d}," % g)
     print("};\n")
     print(array("text_masks", data))
-    print("/* The same at VALUE_SIZE for \"0123456789%\" and the degree sign, which C\n"
-          " * strings here write as \\xb0. */")
-    print("#define VALUE_SIZE %d\nstatic const char value_chars[] = \"0123456789%%\\xb0\";" %
-          VALUE_SIZE)
+    print("/* The same at VALUE_SIZE for the digits, %, the degree sign, which C strings\n"
+          " * here write as \\xb0, and the letters of the menu's titles. */")
+    print("#define VALUE_SIZE %d\nstatic const char value_chars[] =\n    \"0123456789%%\\xb0\" \"%s\";" %
+          (VALUE_SIZE, VALUE[12:]))
     print("static const struct glyph value_glyphs[%d] = {" % len(values))
     for g in values:
         print("    {%d, %d, %d, %d, %d, %d}," % g)
     print("};\n")
     print(array("value_masks", value_data))
     print(array("name_mask", rle(name)))
+    egg = penguin()
+    print("#define PENGUIN_WIDTH %d\n#define PENGUIN_HEIGHT %d" % egg.size)
+    print(array("penguin_mask", rle(egg)))
     print("#endif")
 
 

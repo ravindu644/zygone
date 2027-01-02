@@ -28,8 +28,9 @@ struct server_events {
   void (*setting)(void *data, int kind, int value);
   /* "Back to Android" in the menu. May be NULL. */
   void (*leave)(void *data);
-  /* The menu opened: answer with server_monitor(). May be NULL. */
-  void (*menu)(void *data);
+  /* The menu is about to open: answer with server_monitor() and
+   * server_takeover(). Or, there false, it is gone. May be NULL. */
+  void (*menu)(void *data, bool there);
   /* "Move" in the menu, to the monitor or back. May be NULL. */
   void (*move)(void *data);
   void *data;
@@ -73,6 +74,10 @@ void server_brightness(struct server *server, int percent);
  * menu offers the way to the other screen, and on a monitor nothing that is the
  * phone's. */
 void server_monitor(struct server *server, bool plugged, bool on);
+/* Whether Android's UI is gone: the menu says what the way back does. */
+void server_takeover(struct server *server, bool on);
+/* The way back from a setting was found once: no note says it any more. */
+void server_hinted(struct server *server, bool hinted);
 /* The orientations that the menu's arrows leave out, as in CONTROL_TURNS. */
 void server_turns(struct server *server, int barred);
 /* Whether auto-rotate is on, for the menu's switch. */

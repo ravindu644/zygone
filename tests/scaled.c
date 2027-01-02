@@ -774,22 +774,46 @@ static uint32_t panel_at(const uint8_t *panel, int width, int x, int y) {
 }
 
 static int failed;
-/* Zygone's keyboard, opened from the menu's More with three taps. turn: the
- * panel is on its side, and glass_w is its width then. */
+/* The middle of a thing of the menu's, on a tab of the fake panel's menu. what:
+ * on the monitor, or without: a monitor is there, or neither. */
+enum screen { PHONE, PLUGGED, ON_MONITOR };
+static void menu_thing(int width, int height, enum screen what, int tab,
+                       int kind, int setting, int value, double *x, double *y) {
+  const double u = menu_u(width, height);
+  struct menu_view view = {.width = width,
+                           .height = height,
+                           .open = true,
+                           .tab = tab,
+                           .plugged = what != PHONE,
+                           .on = what == ON_MONITOR,
+                           .has_camera = true, /* the last row */
+                           .note = ""};
+  struct menu_item items[MENU_ITEMS];
+  double side;
+  menu_button_at(width, height, 0, MENU_RIGHT, MENU_PLACE, &side, &view.handle);
+  const struct menu_item *item =
+      menu_find(items, menu_page(&view, items), kind, setting, value);
+  if (!item) {
+    printf("FAILED: the menu has no %d, %d, %d\n", kind, setting, value);
+    exit(1);
+  }
+  *x = (item->x + item->w / 2) * u;
+  *y = (item->y + item->h / 2) * u;
+}
+
+/* Zygone's keyboard, opened from the menu with three taps. turn: the panel is
+ * on its side, and glass_w is its width then. */
 static void open_keyboard(struct wl_display *display, const char *touch,
                           int width, int height, int turn, int glass_w) {
-  const double u = menu_u(width, height);
-  double bx, by, cx, cy;
-  menu_button_at(width, height, 0, MENU_RIGHT, MENU_PLACE, &bx, &by);
-  menu_card_at(width, height, bx, by, &cx, &cy);
-  const double taps[][2] = {
-      {bx, by},
-      {cx + (menu_tab_x(MENU_MORE) + MENU_TAB_W / 2.0) * u,
-       cy + (MENU_TAB_Y + MENU_TAB_H / 2.0) * u},
-      {cx + (MENU_LIST_X + 100) * u,
-       cy + (MENU_LIST_Y + MENU_ROW_H * 1.5) * u}};
+  double at[3][2];
+  menu_button_at(width, height, 0, MENU_RIGHT, MENU_PLACE, &at[0][0],
+                 &at[0][1]);
+  menu_thing(width, height, PHONE, TAB_SCREEN, ITEM_TAB, 0, TAB_INPUT,
+             &at[1][0], &at[1][1]);
+  menu_thing(width, height, PHONE, TAB_INPUT, ITEM_CHOICE, SET_KEYBOARD, 1,
+             &at[2][0], &at[2][1]);
   for (int i = 0; i < 3; i++) {
-    const int x = (int)taps[i][0], y = (int)taps[i][1];
+    const int x = (int)at[i][0], y = (int)at[i][1];
     tap_at(touch, turn ? glass_w - 1 - y : x, turn ? x : y);
     settle(display);
   }
@@ -819,8 +843,8 @@ int main(int argc, char **argv) {
              liar = argc > 7 && !strcmp(argv[7], "liar"),
              menu = argc > 7 && !strcmp(argv[7], "menu"),
              behind = argc > 7 && !strcmp(argv[7], "behind"),
-             scroll = argc > 7 && !strcmp(argv[7], "scroll"),
-             more = scroll || (argc > 7 && !strcmp(argv[7], "more")),
+             burst = argc > 7 && !strcmp(argv[7], "burst"),
+             more = burst || (argc > 7 && !strcmp(argv[7], "more")),
              ghost = argc > 7 && !strcmp(argv[7], "ghost"),
              moving = argc > 7 && !strcmp(argv[7], "move"),
              hidden = argc > 8 && !strcmp(argv[7], "hidden"),
@@ -1272,11 +1296,10 @@ int main(int argc, char **argv) {
     /* Zygone's own menu and keyboard. */
     const uint8_t *panel = panel_open(argv[2], width, height);
     const double u = menu_u(width, height);
-    double bx, by, cx, cy;
+    double bx, by;
     menu_button_at(width, height, 0, MENU_RIGHT, MENU_PLACE, &bx, &by);
-    menu_card_at(width, height, bx, by, &cx, &cy);
-    const int beside_x = (int)(bx - 6 * u), card_x = (int)(cx + 6 * u),
-              card_y = (int)(cy + 100 * u);
+    const int beside_x = (int)(bx - 6 * u), page_x = width / 2,
+              page_y = (int)(4 * u);
     finger_at(touch, 0, (int)bx, (int)by, true);
     pen_at(tip, 1, 0, 520, 740);
     settle(display);
@@ -1288,18 +1311,18 @@ int main(int argc, char **argv) {
     pen_at(tip, 1, 1, (int)bx, (int)by);
     pen_at(tip, 1, 0, (int)bx, (int)by);
     settle(display);
-    expect("the tip on the handle opens the card",
-           (panel_at(panel, width, card_x, card_y) & 0xf0f0f0) == 0, 0, 1, 0);
-    pen_at(tip, 1, 0, (int)(cx + 150 * u), card_y);
+    expect("the tip on the handle opens the menu",
+           (panel_at(panel, width, page_x, page_y) & 0xf0f0f0) == 0, 0, 1, 0);
+    pen_at(tip, 1, 0, page_x, (int)(500 * u));
     pen_key(tip, BTN_STYLUS2, 1);
     pen_at(tip, 1, 1, 80, 80);
     pen_at(tip, 0, 0, 80, 80);
     pen_key(tip, BTN_STYLUS2, 0);
     settle(display);
-    expect("and beside it closes it, going out of range at once",
-           panel_at(panel, width, card_x, card_y), 0, 0xff102030u, 0);
+    expect("and on none of it closes it, going out of range at once",
+           panel_at(panel, width, page_x, page_y), 0, 0xff102030u, 0);
     expect("the window heard no click of these", left_down, left_up, 5, 5);
-    expect("nor of the side button on the card", middle_down, middle_up, 1, 1);
+    expect("nor of the side button on the menu", middle_down, middle_up, 1, 1);
 
     wl_keyboard_add_listener(wl_seat_get_keyboard(seat), &keyboard_listener,
                              NULL);
@@ -1609,7 +1632,7 @@ int main(int argc, char **argv) {
   }
 
   if (keyboard) {
-    /* Zygone's own keyboard, opened from the menu's More: the window is told
+    /* Zygone's own keyboard, opened from the menu: the window is told
      * the space above it, and its keys reach the window as a keyboard's. Shift
      * and Ctrl once, a layer held for one symbol, Caps Lock on and off, then
      * Fn and Hide give the window its height back. Turned 90 when argv[8]
@@ -1922,18 +1945,15 @@ int main(int argc, char **argv) {
     expect("one finger for the window, where it was", touch_downs, touch_x, 1,
            300);
     const uint8_t *panel = panel_open(argv[2], width, height);
-    double bx, by, cx, cy;
+    double bx, by, x, y;
     menu_button_at(width, height, 0, MENU_RIGHT, MENU_PLACE, &bx, &by);
     ghost_tap_at(argv[3], (int)bx, (int)by);
     settle(display);
-    const double u = menu_u(width, height);
-    menu_card_at(width, height, bx, by, &cx, &cy);
-    expect("a tap on the handle: the card",
-           (panel_at(panel, width, (int)(cx + 6 * u), (int)(cy + 100 * u)) &
-            0xf0f0f0) == 0,
-           0, 1, 0);
-    ghost_tap_at(argv[3], (int)(cx + (MENU_STAGE_X + MENU_KEY_RIGHT) * u),
-                 (int)(cy + (MENU_STAGE_Y + MENU_KEY_Y) * u));
+    expect("a tap on the handle: the menu",
+           (panel_at(panel, width, width / 2, 8) & 0xf0f0f0) == 0, 0, 1, 0);
+    menu_thing(width, height, PHONE, TAB_SCREEN, ITEM_MORE, SET_ZOOM, 0, &x,
+               &y);
+    ghost_tap_at(argv[3], (int)x, (int)y);
     for (int i = 0; i < 30 && told_width == width; i++)
       settle(display);
     expect("Zoom's plus: the size told", told_width, told_height,
@@ -1942,41 +1962,47 @@ int main(int argc, char **argv) {
   }
 
   if (menu) {
-    /* Zygone's menu: the handle shows, a tap opens the card, Zoom's plus
-     * zooms, a finger held on the handle moves it to the other side, a tap
-     * beside the card closes it, a swipe in from the handle opens it before
-     * the finger lifts, and the window hears none of it. Touches are on the
-     * glass, which is the panel until the zoom. */
+    /* Zygone's menu: the handle shows, a tap opens it over everything, Zoom's
+     * plus zooms and lets the desktop be seen, a tap on that brings the page
+     * back, the cross closes it. A finger held on the handle moves it to the
+     * other side, a swipe in from it opens the menu before the finger lifts,
+     * and the window hears none of it. Touches are on the glass, which is the
+     * panel until the zoom. */
     wl_surface_attach(surface, buffer(width, height, 0xff102030, false), 0, 0);
     wl_surface_commit(surface);
     wl_touch_add_listener(wl_seat_get_touch(seat), &touch_listener, NULL);
     settle(display);
     touch_x = -1;
+    /* run.sh's MONITOR=on */
+    const enum screen on = argc > 8 ? ON_MONITOR : PHONE;
     const uint8_t *panel = panel_open(argv[2], width, height);
-    double bx, by, cx, cy;
+    double bx, by, x, y;
     menu_button_at(width, height, 0, MENU_RIGHT, MENU_PLACE, &bx, &by);
     expect("the handle: its light line",
            (panel_at(panel, width, (int)bx, (int)by) & 0xff) > 0xc0, 0, 1, 0);
+    double u = menu_u(width, height);
+    expect("and nothing beside it",
+           panel_at(panel, width, (int)(width - 20 * u), (int)by), 0,
+           0xff102030u, 0);
     tap_at(argv[3], (int)bx, (int)by);
     settle(display);
-    double u = menu_u(width, height);
-    menu_card_at(width, height, bx, by, &cx, &cy);
-    expect("a tap: the card",
-           (panel_at(panel, width, (int)(cx + 6 * u), (int)(cy + 100 * u)) &
-            0xf0f0f0) == 0,
-           0, 1, 0);
-    /* Read at once with a tap on the Rotate tab, as after a slow frame: it is
-     * Zoom's plus still. */
+    const int probe = (int)(4 * u); /* down the middle: no thing is there */
+    expect("a tap: the menu",
+           (panel_at(panel, width, width / 2, probe) & 0xf0f0f0) == 0, 0, 1, 0);
+    /* Read at once with a tap on the Rotation tab, as after a slow frame: it is
+     * Zoom's plus still, and the page is Rotation's. */
     struct input_event both[12];
     for (int i = 0; i < 2; i++) {
-      const double x = i ? menu_tab_x(MENU_ROTATE) + MENU_TAB_W / 2.0
-                         : MENU_STAGE_X + MENU_KEY_RIGHT,
-                   y = i ? MENU_TAB_Y + MENU_TAB_H / 2.0
-                         : MENU_STAGE_Y + MENU_KEY_Y;
+      if (i)
+        menu_thing(width, height, on, TAB_SCREEN, ITEM_TAB, 0, TAB_ROTATION, &x,
+                   &y);
+      else
+        menu_thing(width, height, on, TAB_SCREEN, ITEM_MORE, SET_ZOOM, 0, &x,
+                   &y);
       const struct input_event one[] = {
           {.type = EV_ABS, .code = ABS_MT_TRACKING_ID, .value = i},
-          {.type = EV_ABS, .code = ABS_MT_POSITION_X, .value = cx + x * u},
-          {.type = EV_ABS, .code = ABS_MT_POSITION_Y, .value = cy + y * u},
+          {.type = EV_ABS, .code = ABS_MT_POSITION_X, .value = (int)x},
+          {.type = EV_ABS, .code = ABS_MT_POSITION_Y, .value = (int)y},
           {.type = EV_SYN, .code = SYN_REPORT},
           {.type = EV_ABS, .code = ABS_MT_TRACKING_ID, .value = -1},
           {.type = EV_SYN, .code = SYN_REPORT}};
@@ -1986,10 +2012,34 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 30 && told_width == width; i++)
       settle(display);
     const int zoomed_w = width * 100 / 125, zoomed_h = height * 100 / 125;
-    expect("Zoom's plus: the size told", told_width, told_height, zoomed_w,
-           zoomed_h);
-    tap_at(argv[3], width - 80, 80); /* beside the card: closed */
+    expect("Zoom's plus: the size told, a step for one tap", told_width,
+           told_height, zoomed_w, zoomed_h);
+    panel = panel_open(argv[2], zoomed_w, zoomed_h);
+    expect("the other tab's whole page",
+           (panel_at(panel, zoomed_w, zoomed_w / 2, probe) & 0xf0f0f0) == 0, 0,
+           1, 0);
+    menu_thing(width, height, on, TAB_ROTATION, ITEM_TAB, 0, TAB_SCREEN, &x,
+               &y);
+    tap_at(argv[3], (int)x, (int)y);
+    menu_thing(width, height, on, TAB_SCREEN, ITEM_NAME, SET_ZOOM, 0, &x, &y);
+    tap_at(argv[3], (int)x, (int)y);
     settle(display);
+    expect("a tap on a setting's name: the desktop, with only that over it",
+           panel_at(panel, zoomed_w, zoomed_w / 2, probe),
+           panel_at(panel, zoomed_w, (int)(20 * u / 1.25), (int)(y / 1.25)),
+           0xff102030u, 0xff111111u);
+    const double free_y = 500 * u; /* no thing is there on any page */
+    tap_at(argv[3], width / 2, (int)free_y);
+    settle(display);
+    expect("a tap on the desktop: the page again, and not the note of how",
+           (panel_at(panel, zoomed_w, zoomed_w / 2, probe) & 0xf0f0f0) == 0,
+           panel_at(panel, zoomed_w, zoomed_w / 2, (int)(652 * u / 1.25)), 1,
+           0xff000000u);
+    menu_thing(width, height, on, TAB_SCREEN, ITEM_CLOSE, 0, 0, &x, &y);
+    tap_at(argv[3], (int)x, (int)y);
+    settle(display);
+    expect("the cross closes it",
+           panel_at(panel, zoomed_w, zoomed_w / 2, probe), 0, 0xff102030u, 0);
     /* The handle is where it was on the glass. Held still, then dragged to
      * the left half, a little lower. */
     finger_at(argv[3], 0, (int)bx, (int)by, true);
@@ -2000,7 +2050,6 @@ int main(int argc, char **argv) {
     settle(display);
     finger_at(argv[3], 0, -1, 0, true);
     settle(display);
-    panel = panel_open(argv[2], zoomed_w, zoomed_h);
     u = menu_u(zoomed_w, zoomed_h);
     double lx, ly;
     menu_button_at(zoomed_w, zoomed_h, 0, 0, 0, &lx, &ly);
@@ -2008,21 +2057,23 @@ int main(int argc, char **argv) {
     expect("held and dragged: on the left",
            (panel_at(panel, zoomed_w, (int)lx, (int)ly) & 0xff) > 0xc0, 0, 1,
            0);
+    expect("with no name beside it any more",
+           panel_at(panel, zoomed_w, (int)(20 * u), (int)ly), 0, 0xff102030u,
+           0);
     tap_at(argv[3], (int)(lx * 1.25), (int)(ly * 1.25));
     settle(display);
-    menu_card_at(zoomed_w, zoomed_h, lx, ly, &cx, &cy);
-    const int probe_x = (int)(cx + 6 * u), probe_y = (int)(cy + 100 * u);
-    expect("a tap on it there: the card",
+    const int probe_x = zoomed_w / 2, probe_y = (int)(4 * u);
+    expect("a tap on it there: the menu",
            (panel_at(panel, zoomed_w, probe_x, probe_y) & 0xf0f0f0) == 0, 0, 1,
            0);
-    tap_at(argv[3], width - 80, 80);
+    tap_at(argv[3], width / 2, (int)free_y);
     settle(display);
-    expect("a tap beside it closes it",
+    expect("a tap on none of it closes it",
            panel_at(panel, zoomed_w, probe_x, probe_y), 0, 0xff102030u, 0);
     finger_at(argv[3], 0, (int)(lx * 1.25), (int)(ly * 1.25), true);
     finger_at(argv[3], 0, (int)((lx + 30 * u) * 1.25), (int)(ly * 1.25), true);
     settle(display);
-    expect("a swipe in: the card, before the finger lifts",
+    expect("a swipe in: the menu, before the finger lifts",
            (panel_at(panel, zoomed_w, probe_x, probe_y) & 0xf0f0f0) == 0, 0, 1,
            0);
     finger_at(argv[3], 0, -1, 0, true);
@@ -2030,17 +2081,22 @@ int main(int argc, char **argv) {
     expect("no touch reached the window", touch_x, 0, -1, 0);
     /* A mouse does all that a finger does there: a monitor has no other. */
     wl_pointer_add_listener(wl_seat_get_pointer(seat), &pointer_listener, NULL);
-    mouse_to(argv[4], zoomed_w - 60, 60);
+    menu_thing(zoomed_w, zoomed_h, on, TAB_SCREEN, ITEM_NAME, SET_ZOOM, 0, &x,
+               &y);
+    mouse_to(argv[4], x, y);
+    pad_button(argv[4], 1);
+    pad_button(argv[4], 0);
+    mouse_to(argv[4], zoomed_w / 2, 500 * u);
     settle(display);
-    expect("no cursor of Zygone's own beside the card",
-           panel_at(panel, zoomed_w, (int)(zoomed_w - 60 + 2 * u),
-                    (int)(60 + 6 * u)) == 0xff102030u,
+    expect("no cursor of Zygone's own over the desktop",
+           panel_at(panel, zoomed_w, (int)(zoomed_w / 2 + 2 * u),
+                    (int)(506 * u)) == 0xff102030u,
            0, 1, 0);
     mouse_leaves = 0;
-    mouse_to(argv[4], cx + 100 * u, cy + 100 * u);
+    mouse_to(argv[4], x, y);
     settle(display);
-    const int arrow_x = (int)(cx + 102 * u), arrow_y = (int)(cy + 106 * u);
-    expect("on the card there is one",
+    const int arrow_x = (int)(x + 2 * u), arrow_y = (int)(y + 6 * u);
+    expect("on the setting there is one",
            panel_at(panel, zoomed_w, arrow_x, arrow_y) == 0xffffffffu, 0, 1, 0);
     const struct input_event more_of_it[] = {
         {.type = EV_KEY, .code = BTN_RIGHT, .value = 1},
@@ -2051,15 +2107,17 @@ int main(int argc, char **argv) {
     settle(display);
     expect("and the window hears no other button, and no wheel", right_down,
            wheel, 0, 0);
-    mouse_to(argv[4], zoomed_w - 60, 60);
+    mouse_to(argv[4], zoomed_w / 2, 500 * u);
     settle(display);
     expect("off it that one goes",
            panel_at(panel, zoomed_w, arrow_x, arrow_y) != 0xffffffffu, 0, 1, 0);
     const double was = mouse_x;
-    pad_button(argv[4], 1);
-    pad_button(argv[4], 0);
-    settle(display);
-    expect("a click beside the card closes it",
+    for (int i = 0; i < 2; i++) { /* to the page, and out of that */
+      pad_button(argv[4], 1);
+      pad_button(argv[4], 0);
+      settle(display);
+    }
+    expect("two clicks on none of it close it",
            panel_at(panel, zoomed_w, probe_x, probe_y), 0, 0xff102030u, 0);
     mouse_to(argv[4], lx, ly);
     settle(display);
@@ -2069,11 +2127,11 @@ int main(int argc, char **argv) {
     pad_button(argv[4], 1);
     pad_button(argv[4], 0);
     settle(display);
-    expect("a click on the handle: the card",
+    expect("a click on the handle: the menu",
            (panel_at(panel, zoomed_w, probe_x, probe_y) & 0xf0f0f0) == 0, 0, 1,
            0);
     expect("the window heard no click of these", left_down, left_up, 0, 0);
-    mouse_to(argv[4], zoomed_w - 60, 60);
+    mouse_to(argv[4], zoomed_w / 2, 500 * u);
     for (int i = 0; i < 2; i++) { /* one closes it, one is the window's */
       pad_button(argv[4], 1);
       pad_button(argv[4], 0);
@@ -2081,7 +2139,7 @@ int main(int argc, char **argv) {
     }
     expect("and the next one is the window's", left_down, left_up, 1, 1);
 
-    /* A worn button bounces: one click came as two, which opened the card and
+    /* A worn button bounces: one click came as two, which opened the menu and
      * closed it. */
     button_at(argv[4], 8, (const int[]){0, 4, 8, 90, 94, 98, 114, 118});
     settle(display);
@@ -2102,7 +2160,7 @@ int main(int argc, char **argv) {
     mouse_to(argv[4], lx, ly);
     button_at(argv[4], 4, (const int[]){0, 90, 94, 98});
     settle(display);
-    expect("a click that bounces on the handle: the card stays",
+    expect("a click that bounces on the handle: the menu stays",
            (panel_at(panel, zoomed_w, probe_x, probe_y) & 0xf0f0f0) == 0, 0, 1,
            0);
     return failed;
@@ -2110,20 +2168,19 @@ int main(int argc, char **argv) {
 
   if (behind) {
     /* The touchscreen as a touchpad: the mouse it moves passes behind Zygone's
-     * bar and card, and a finger is what those hear. Then a real mouse beside
-     * it, which uses them. */
+     * handle and menu, and a finger is what those hear. Then a real mouse
+     * beside it, which uses them. */
     wl_surface_attach(surface, buffer(width, height, 0xff102030, false), 0, 0);
     wl_surface_commit(surface);
     wl_pointer_add_listener(wl_seat_get_pointer(seat), &pointer_listener, NULL);
     settle(display);
     const uint8_t *panel = panel_open(argv[2], width, height);
     const double u = menu_u(width, height);
-    double bx, by, cx, cy;
+    double bx, by;
     menu_button_at(width, height, 0, MENU_RIGHT, MENU_PLACE, &bx, &by);
-    menu_card_at(width, height, bx, by, &cx, &cy);
-    const int card_x = (int)(cx + 6 * u), card_y = (int)(cy + 100 * u),
-              on_x = (int)(cx + 100 * u), on_y = (int)(cy + 100 * u),
-              arrow_x = (int)(cx + 102 * u), arrow_y = (int)(cy + 106 * u);
+    const int page_x = width / 2, page_y = (int)(4 * u), on_x = (int)(100 * u),
+              on_y = (int)(500 * u), arrow_x = (int)(102 * u),
+              arrow_y = (int)(506 * u);
     /* From the middle, at 1.5 pixels a step. */
     finger_at(argv[3], 0, 200, 600, true);
     finger_at(argv[3], 0, 200 + (int)((bx - width / 2) / 1.5),
@@ -2133,8 +2190,9 @@ int main(int argc, char **argv) {
     tap(argv[3], 1);
     usleep(300000);
     settle(display);
-    expect("a click where the bar is: the window's", left_down, left_up, 1, 1);
-    expect("and no card", panel_at(panel, width, card_x, card_y), 0,
+    expect("a click where the handle is: the window's", left_down, left_up, 1,
+           1);
+    expect("and no menu", panel_at(panel, width, page_x, page_y), 0,
            0xff102030u, 0);
     const double was = mouse_y;
     usleep(400000);
@@ -2147,34 +2205,35 @@ int main(int argc, char **argv) {
     mouse_leaves = 0;
     tap_at(argv[3], (int)bx, (int)by);
     settle(display);
-    expect("a finger on the bar: the card",
-           (panel_at(panel, width, card_x, card_y) & 0xf0f0f0) == 0, 0, 1, 0);
+    expect("a finger on the handle: the menu",
+           (panel_at(panel, width, page_x, page_y) & 0xf0f0f0) == 0, 0, 1, 0);
     expect("which the window's mouse has nothing to do with", mouse_leaves,
            left_down, 0, 1);
 
     mouse_to(argv[4], on_x, on_y);
     settle(display);
-    expect("a mouse on that card: Zygone's own cursor",
+    expect("a mouse on that: Zygone's own cursor",
            panel_at(panel, width, arrow_x, arrow_y), 0, 0xffffffffu, 0);
     tap_at(argv[3], width - 80, 80); /* beside it: closed, and no click */
     usleep(400000);
     settle(display);
     expect("a finger closes it, and that cursor goes with it",
-           panel_at(panel, width, card_x, card_y),
+           panel_at(panel, width, page_x, page_y),
            panel_at(panel, width, arrow_x, arrow_y), 0xff102030u, 0xff102030u);
     mouse_to(argv[4], bx, by);
     pad_button(argv[4], 1);
     pad_button(argv[4], 0);
     mouse_to(argv[4], on_x, on_y);
     settle(display);
-    expect("a mouse's click on the bar: the card, and its cursor moves on it",
-           (panel_at(panel, width, card_x, card_y) & 0xf0f0f0) == 0,
-           panel_at(panel, width, arrow_x, arrow_y), 1, 0xffffffffu);
+    expect(
+        "a mouse's click on the handle: the menu, and its cursor moves on it",
+        (panel_at(panel, width, page_x, page_y) & 0xf0f0f0) == 0,
+        panel_at(panel, width, arrow_x, arrow_y), 1, 0xffffffffu);
     mouse_to(argv[4], width - 60, 60);
     pad_button(argv[4], 1);
     pad_button(argv[4], 0);
     settle(display);
-    expect("one beside it closes it", panel_at(panel, width, card_x, card_y), 0,
+    expect("one beside it closes it", panel_at(panel, width, page_x, page_y), 0,
            0xff102030u, 0);
     mouse_to(argv[4], bx, by);
     finger_at(argv[3], 0, 400, 1000, true);
@@ -2187,7 +2246,7 @@ int main(int argc, char **argv) {
     settle(display);
     expect("moved by the touchscreen again, a click there is the window's",
            left_down, left_up, 2, 2);
-    expect("and no card again", panel_at(panel, width, card_x, card_y), 0,
+    expect("and no menu again", panel_at(panel, width, page_x, page_y), 0,
            0xff102030u, 0);
 
     /* And a plugged-in touchpad, which has no part in that. */
@@ -2198,8 +2257,8 @@ int main(int argc, char **argv) {
     pad_at(argv[8], 0, -1, 0, true);
     usleep(400000);
     settle(display);
-    expect("a real touchpad's tap there: the card",
-           (panel_at(panel, width, card_x, card_y) & 0xf0f0f0) == 0, left_down,
+    expect("a real touchpad's tap there: the menu",
+           (panel_at(panel, width, page_x, page_y) & 0xf0f0f0) == 0, left_down,
            1, 2);
     tap_at(argv[3], width - 80, 80);
     settle(display);
@@ -2224,29 +2283,31 @@ int main(int argc, char **argv) {
   }
 
   if (moving) {
-    /* With a monitor plugged in More has a row that sends the desktop there,
-     * by a finger. There a mouse opens Zygone's keyboard, types on it and hides
-     * it, and brings the desktop back: run.sh reads both moves in the log. The
-     * menu there has a tab less, and two rows less. */
+    /* With a monitor plugged in the menu has a row that sends the desktop
+     * there, by a finger. There a mouse opens Zygone's keyboard, types on it
+     * and hides it, and brings the desktop back: run.sh reads both moves in the
+     * log. The menu there has fewer rows. */
     wl_surface_attach(surface, buffer(width, height, 0xff102030, false), 0, 0);
     wl_surface_commit(surface);
     settle(display);
     const double u = menu_u(width, height);
-    double bx, by, cx, cy;
-    menu_button_at(width, height, 0, MENU_RIGHT, MENU_PLACE, &bx, &by);
-    menu_card_at(width, height, bx, by, &cx, &cy);
+    double at[3][2];
     wl_keyboard_add_listener(wl_seat_get_keyboard(seat), &keyboard_listener,
                              NULL);
     wl_pointer_add_listener(wl_seat_get_pointer(seat), &pointer_listener, NULL);
     for (int i = 0; i < 3; i++) {
-      const double tab =
-          (menu_tab_x(MENU_MORE) + menu_tab_x(MENU_MORE - (i > 0))) / 2;
-      const double at[3][2] = {
-          {bx, by},
-          {cx + (tab + MENU_TAB_W / 2.0) * u,
-           cy + (MENU_TAB_Y + MENU_TAB_H / 2.0) * u},
-          {cx + (MENU_LIST_X + 260) * u,
-           cy + (MENU_LIST_Y + MENU_ROW_H * (i == 1 ? 2.5 : 1.5)) * u}};
+      const enum screen on = i ? ON_MONITOR : PLUGGED;
+      const int tab = i == 1 ? TAB_INPUT : TAB_SCREEN;
+      menu_button_at(width, height, 0, MENU_RIGHT, MENU_PLACE, &at[0][0],
+                     &at[0][1]);
+      menu_thing(width, height, on, tab, ITEM_TAB, 0, tab, &at[1][0],
+                 &at[1][1]);
+      if (i == 1)
+        menu_thing(width, height, on, tab, ITEM_CHOICE, SET_KEYBOARD, 1,
+                   &at[2][0], &at[2][1]);
+      else
+        menu_thing(width, height, on, tab, ITEM_BUTTON, SET_MOVE, i > 0,
+                   &at[2][0], &at[2][1]);
       for (int j = 0; j < 3; j++) {
         if (i) {
           mouse_to(argv[4], at[j][0], at[j][1]);
@@ -2287,65 +2348,64 @@ int main(int argc, char **argv) {
     }
     expect("the cursor of Zygone's own did not come along",
            panel_at(panel_open(argv[2], width, height), width,
-                    (int)(cx + (MENU_LIST_X + 262) * u),
-                    (int)(cy + (MENU_LIST_Y + MENU_ROW_H * 1.5 + 6) * u)),
+                    (int)(at[2][0] + 2 * u), (int)(at[2][1] + 6 * u)),
            0, 0xff102030u, 0);
     return failed;
   }
 
   if (more) {
-    /* The menu's More list, on a phone whose camera takes the TOP lines above
-     * the glass: Return is at the top, and "Use the camera area" gives the
-     * window those lines. Touches are on the touchscreen, which covers the
-     * camera's lines too. */
+    /* The menu on a phone whose camera takes the TOP lines above the glass:
+     * Back to Android, and "Use the camera area" gives the window those lines.
+     * Touches are on the touchscreen, which covers the camera's lines too. */
     const int top = atoi(argv[8]);
     wl_surface_attach(surface, buffer(width, height, 0xff102030, false), 0, 0);
     wl_surface_commit(surface);
     settle(display);
-    const double u = menu_u(width, height);
-    double bx, by, cx, cy;
+    double bx, by, x, y;
     menu_button_at(width, height, 0, MENU_RIGHT, MENU_PLACE, &bx, &by);
-    menu_card_at(width, height, bx, by, &cx, &cy);
     tap_at(argv[3], (int)bx, (int)by + top);
     settle(display);
-    tap_at(argv[3], (int)(cx + (menu_tab_x(MENU_MORE) + MENU_TAB_W / 2.0) * u),
-           (int)(cy + (MENU_TAB_Y + MENU_TAB_H / 2.0) * u) + top);
-    settle(display);
-    if (scroll) {
-      /* A finger down on the list and 40 moves up, all read at once as a phone
-       * reads a backlog: drawn a few times, not 40 (run.sh counts). At the
-       * bottom of the list, Brightness is where the camera's switch was: its
-       * plus asks for 10 more. */
-      struct input_event burst[2 + 41 * 2 + 2];
+    if (burst) {
+      /* A tap on Brightness's plus that slides 40 times before it lifts, and
+       * another one, all read at once as a phone reads a backlog. Both count,
+       * and it is drawn a few times, not 40 (run.sh counts). */
+      struct input_event all[2 * (4 + 41 * 2)];
       size_t n = 0;
-      const int lx = (int)(cx + (MENU_LIST_X + 100) * u),
-                ly = (int)(cy + (MENU_LIST_Y + MENU_ROW_H * 2.5) * u) + top;
-      burst[n++] =
-          (struct input_event){.type = EV_ABS, .code = ABS_MT_TRACKING_ID};
-      burst[n++] = (struct input_event){
-          .type = EV_ABS, .code = ABS_MT_POSITION_X, .value = lx};
-      for (int i = 0; i <= 40; i++) {
-        burst[n++] = (struct input_event){.type = EV_ABS,
+      menu_thing(width, height, PHONE, TAB_SCREEN, ITEM_MORE, SET_BRIGHTNESS, 0,
+                 &x, &y);
+      for (int tap = 0; tap < 2; tap++) {
+        all[n++] = (struct input_event){
+            .type = EV_ABS, .code = ABS_MT_TRACKING_ID, .value = tap};
+        all[n++] = (struct input_event){
+            .type = EV_ABS, .code = ABS_MT_POSITION_X, .value = (int)x};
+        for (int i = 0; i <= 40; i++) {
+          all[n++] = (struct input_event){.type = EV_ABS,
                                           .code = ABS_MT_POSITION_Y,
-                                          .value = ly - (int)(i * 4 * u)};
-        burst[n++] = (struct input_event){.type = EV_SYN, .code = SYN_REPORT};
+                                          .value = (int)y + top + i * 4};
+          all[n++] = (struct input_event){.type = EV_SYN, .code = SYN_REPORT};
+        }
+        all[n++] = (struct input_event){
+            .type = EV_ABS, .code = ABS_MT_TRACKING_ID, .value = -1};
+        all[n++] = (struct input_event){.type = EV_SYN, .code = SYN_REPORT};
       }
-      burst[n++] = (struct input_event){
-          .type = EV_ABS, .code = ABS_MT_TRACKING_ID, .value = -1};
-      burst[n++] = (struct input_event){.type = EV_SYN, .code = SYN_REPORT};
-      send_events(argv[3], burst, n * sizeof(burst[0]));
-      settle(display);
-      tap_at(argv[3], (int)(cx + (MENU_LIST_X + MENU_BRIGHTER_X) * u),
-             (int)(cy + (MENU_LIST_Y + MENU_LIST_H - MENU_ROW_H / 2.0) * u) +
-                 top);
+      send_events(argv[3], all, n * sizeof(all[0]));
       settle(display);
       return failed;
     }
-    tap_at(argv[3], (int)(cx + (MENU_LIST_X + 260) * u),
-           (int)(cy + (MENU_LIST_Y + MENU_ROW_H / 2.0) * u) + top);
+    menu_thing(width, height, PHONE, TAB_SCREEN, ITEM_TAB, 0, TAB_ANDROID, &x,
+               &y);
+    tap_at(argv[3], (int)x, (int)y + top);
+    menu_thing(width, height, PHONE, TAB_ANDROID, ITEM_BUTTON, SET_LEAVE, 0, &x,
+               &y);
+    tap_at(argv[3], (int)x, (int)y + top);
     settle(display);
-    tap_at(argv[3], (int)(cx + (MENU_LIST_X + 100) * u),
-           (int)(cy + (MENU_LIST_Y + MENU_ROW_H * 2.5) * u) + top);
+    tap_at(argv[3], (int)bx, (int)by + top);
+    menu_thing(width, height, PHONE, TAB_ANDROID, ITEM_TAB, 0, TAB_SCREEN, &x,
+               &y);
+    tap_at(argv[3], (int)x, (int)y + top);
+    menu_thing(width, height, PHONE, TAB_SCREEN, ITEM_SWITCH, SET_CAMERA, 0, &x,
+               &y);
+    tap_at(argv[3], (int)x, (int)y + top);
     for (int i = 0; i < 30 && told_height == height; i++)
       settle(display);
     expect("Use the camera area: the size told", told_width, told_height, width,

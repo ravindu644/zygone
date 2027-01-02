@@ -78,6 +78,7 @@ bool screen_read(struct screen_info *screen, long long monitor) {
           : (struct screen_info){1080, 2340, (int)*limit, 70, 150, 0, 0, 0};
   return true;
 }
+long long monitor_there(void) { return *plugged; }
 static long long taken;
 void monitor_take(long long monitor) { taken = monitor; }
 long long on_monitor(void) { return taken; }
@@ -95,6 +96,10 @@ void takeover_tick(bool sensors) { (void)sensors; }
 void floor_hold(const char *root) {}
 void floor_release(const char *root) {}
 void floor_recover(const char *root) {}
+static int thread_floors; /* each hold and release is a digit */
+void floor_thread(int thread, bool hold) {
+  thread_floors = thread_floors * 10 + (thread > 0 && hold ? 1 : 2);
+}
 bool container_known(const char *name) { return true; }
 pid_t container_pid(const char *name) { return -1; }
 bool container_start(const char *name) { return true; }
@@ -247,6 +252,34 @@ static bool one_setting(void) {
   return keep_number(TOUCHPAD, 0) && visited(zooms) == END_GUEST && *said == 1;
 }
 
+/* The menu opens: whether it is told of a takeover. */
+static bool told_takeover(bool takeover) {
+  struct control_message message;
+  says((struct screen_message){.type = SCREEN_MENU, .value = 1});
+  while (hears(&message))
+    if (message.type == CONTROL_MONITOR)
+      return message.takeover == takeover;
+  return false;
+}
+/* It opens with Android's UI there, and the way back is found. */
+static void opens(void) {
+  struct control_message message;
+  says((struct screen_message){.type = SCREEN_PICTURE});
+  while (hears(&message) && message.type != CONTROL_PIN)
+    *said += message.type == CONTROL_HINTED ? message.hinted : 0;
+  *said += told_takeover(false) ? 10 : 0;
+  says((struct screen_message){.type = SCREEN_MENU}); /* gone again */
+  says((struct screen_message){
+      .type = SCREEN_SETTING, .setting = CONTROL_HINTED, .value = 1});
+}
+static bool hinted(void) {
+  return !keep_setting(CONTROL_HINTED, 2) &&
+         !keep_setting(CONTROL_HINTED, -1) && keep_setting(CONTROL_HINTED, 0) &&
+         visited(opens) == END_GUEST && *said == 10 &&
+         visited(opens) == END_GUEST && *said == 10 + 11 &&
+         thread_floors == 1212;
+}
+
 /* Auto-rotate: the phone upside down, which is left out, then on its left side
  * twice; Turn right in the menu, which ends it; and the phone upright. */
 static void tilts(void) {
@@ -351,6 +384,8 @@ static void taken_over(void) {
         message.refresh == 144)
       *said = given;
   }
+  if (!told_takeover(true))
+    *said = 0;
 }
 static bool time_to_restart(void) {
   return keep_setting(CONTROL_REFRESH, 144) &&
@@ -610,6 +645,9 @@ static const struct {
      next_client},
     {"a refused guest does not fill the phone with the log", log_flood},
     {"a setting from the menu brings back no other", one_setting},
+    {"the menu is told of a takeover, what it need not say again is kept, and "
+     "the clock is held up only while it is there",
+     hinted},
     {"the phone turns the picture, until it is turned by hand", by_the_phone},
     {"nobody has the panel right after Volume Down", rests},
     {"a daemon that starts has no pid yet, not the last one's", stale_pid},

@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later */
 /* The server on a panel that is memory, and the checks of what it gives that
  * panel. Everything a phone does by itself happens when the input says so. */
+#include "../../src/server/draw.h"
 #include "../../src/server/ring.h"
 #include "fuzz.h"
 
@@ -192,6 +193,28 @@ static void overlay(struct panel *panel, const uint32_t *pixels, int width,
                                     (size_t)width * (size_t)height * 4));
 }
 
+static struct canvas made;
+static uint32_t made_has;
+static bool menu_canvas(struct panel *panel, int width, int height, bool spare,
+                        struct canvas *canvas, uint32_t *has) {
+  (void)panel;
+  (void)spare;
+  if (made.width != width || made.height != height)
+    made_has = 0;
+  *has = made_has;
+  MUST(width > 0 && height > 0 && canvas_size(&made, width, height));
+  *canvas = made;
+  return true;
+}
+static void menu(struct panel *panel, const struct sheet *sheet) {
+  if (!sheet)
+    return;
+  MUST(sheet->width == made.width && sheet->height == made.height);
+  if (sheet->number)
+    made_has = sheet->number;
+  overlay(panel, made.pixels, sheet->width, sheet->height, 0, 0, 1);
+}
+
 static void active(void *data, bool touch) {
   (void)data;
   (void)touch;
@@ -229,9 +252,10 @@ static void leave(void *data) {
   later(CONTROL_HIDE, 0);
 }
 
-static void menu_opened(void *data) {
+static void menu_opened(void *data, bool there) {
   (void)data;
-  later(CONTROL_MONITOR, 1);
+  if (there)
+    later(CONTROL_MONITOR, 1);
 }
 
 static void move(void *data) {
@@ -326,11 +350,15 @@ void world_ask(int what, int value) {
   case CONTROL_BUTTON:
     server_menu_place(server, value);
     break;
+  case CONTROL_HINTED:
+    server_hinted(server, value != 0);
+    break;
   case CONTROL_BRIGHTNESS:
     server_brightness(server, value);
     break;
   case CONTROL_MONITOR:
     server_monitor(server, value & 1, value & 2);
+    server_takeover(server, value & 4);
     break;
   case CONTROL_VOLUME:
     server_volume(server, value & 1);
@@ -428,8 +456,11 @@ void world_begin(const uint8_t *shape) {
   struct panel *panel = &world.panel;
   if (!(shape[2] & 8))
     panel->dense = dense;
-  if (shape[2] & 16) /* they take most of the time: not always */
-    panel->menu = panel->button = panel->keyboard = panel->pointer = overlay;
+  if (shape[2] & 16) { /* they take most of the time: not always */
+    panel->menu_canvas = menu_canvas;
+    panel->menu = menu;
+    panel->button = panel->keyboard = panel->pointer = overlay;
+  }
   int released[2] = {-1, -1};
   if (!(can & 0x80) && panel->gpu) {
     MUST(pipe2(released, O_CLOEXEC | O_NONBLOCK) == 0);

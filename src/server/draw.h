@@ -47,9 +47,11 @@ void draw_text(const struct canvas *c, double cx, double cy, double size,
                double room, uint32_t colour, const char *line);
 /* How wide that line is at size, before any room makes it smaller. */
 double draw_text_width(double size, const char *line);
-/* src's rows from src_y, rows of them, over c at x, y: premultiplied, as the
- * shapes are. */
-void draw_picture(const struct canvas *c, const struct canvas *src, int x,
-                  int y, int src_y, int rows);
+/* "Zygone" as the splash has it, its left end at x and its middle at y. */
+void draw_name(const struct canvas *c, double x, double y, double size,
+               uint32_t colour);
+/* The app's penguin in its egg, tall pixels tall, its top left at x, y. */
+void draw_penguin(const struct canvas *c, double x, double y, double tall,
+                  uint32_t colour);
 
 #endif

@@ -31,7 +31,7 @@ Settings:
                             of that shape
   auto-rotate on|off        The picture turns with the phone. Turned by hand, it
                             stops that
-  orientations LIST         Those that the menu's arrows turn to, all at first:
+  orientations LIST         Those that the menu's Rotate goes to, all at first:
                             90,270 leaves out 0 and 180
   scale PERCENT             Show the picture larger, 50 to 300, 100 at first. Below
                             100, smaller and sharper
@@ -148,10 +148,10 @@ is held while a desktop is shown, and given back after. Leave the desktop's own 
 
 ## auto-rotate
 
-`/data/local/zygone/bin/zygone auto-rotate on` turns the picture with the phone, or Auto-rotate in the menu's
-[More](INPUT.md#zygones-menu). Off by default. Only Zygone's picture turns: Android stays as it was under it. It
+`/data/local/zygone/bin/zygone auto-rotate on` turns the picture with the phone, or Auto-rotate in
+[Zygone's menu](INPUT.md#zygones-menu). Off by default. Only Zygone's picture turns: Android stays as it was under it. It
 goes to the [orientations](#orientations) that are on, so leave out 180 to keep it from turning upside down. The
-arrows in the menu, `rotate`, and a `rotate` line in the control pipe turn auto-rotate off. A desktop on a monitor does not turn with the phone.
+menu's Rotate, `rotate`, and a `rotate` line in the control pipe turn auto-rotate off. A desktop on a monitor does not turn with the phone.
 
 Each turn gives the desktop a screen of another shape, and every open window is laid out again, as with `rotate`.
 
@@ -160,9 +160,9 @@ without `/system/bin/sensorservice` has no auto-rotate there, and the log says s
 
 ## orientations
 
-`/data/local/zygone/bin/zygone orientations 90,270` keeps the arrows on the menu's Rotate tab to those two, for a
-tablet that is never held upright, for example. `0,90,180,270` allows all four again. The menu has the same as
-Orientation in [More](INPUT.md#zygones-menu). It does not turn the picture: `rotate 90` once makes the desktop
+`/data/local/zygone/bin/zygone orientations 90,270` keeps the menu's Rotate to those two, for a
+tablet that is never held upright, for example. `0,90,180,270` allows all four again. The same is
+Allowed directions in [Zygone's menu](INPUT.md#zygones-menu). It does not turn the picture: `rotate 90` once makes the desktop
 start that way, and `rotate` still turns to any of the four. [Auto-rotate](#auto-rotate) goes to the same ones.
 
 ## scale
@@ -186,8 +186,8 @@ whether the desktop asked for the scale.
 ## refresh
 
 `/data/local/zygone/bin/zygone refresh 144` holds the panel at 144 Hz in every
-[takeover](TAKEOVER.md#the-refresh-rate), from now on. The menu has the same as Refresh rate in
-[More](INPUT.md#zygones-menu). Without a takeover Android steers the panel, and the number waits for the next one.
+[takeover](TAKEOVER.md#the-refresh-rate), from now on. The same is Refresh rate in
+[Zygone's menu](INPUT.md#zygones-menu). Without a takeover Android steers the panel, and the number waits for the next one.
 
 It has to be a rate that the panel has at the size it runs at. With another one the takeover holds the fastest rate
 that Android let apps draw at, as it does at first. `/data/local/zygone/log` has the panel's list, `the panel can
@@ -202,7 +202,7 @@ no window yet`, or `zygone is not running`. The [app](INSTALL.md#the-app) runs t
 
 `/data/local/zygone/bin/zygone show monitor` moves the desktop to a monitor, and the phone's own screen, touch and
 volume keys are Android's meanwhile. `show phone` brings it back. It moves while it runs, and is told the new size.
-Move in [the menu's More](INPUT.md#zygones-menu) does the same, there and back.
+Move to monitor in [Zygone's menu](INPUT.md#zygones-menu) does the same, there and back.
 
 - **The phone has to show a picture on the monitor by itself first,** mirrored or not: over USB-C with video out, or
   whatever else Android calls an external display. Zygone finds it there, whoever made the phone, and `check` has it
@@ -272,12 +272,12 @@ In `/data/local/zygone`:
 | `floor` | The GPU's lowest clock from before a desktop held it up, for the next daemon if this one is killed. |
 | `mouse`, `touchpad`, `turn`, `zoom` | What the `mouse`, `touchpad`, `rotate` and `scale` commands kept, or the menu or the guest's `control` pipe. |
 | `auto` | 1 if the picture turns with the phone. |
-| `turns` | The orientations that the menu's arrows leave out, added up: 1 for 0, 2 for 90, 4 for 180, 8 for 270. No file: none. |
+| `turns` | The orientations that the menu's Rotate leaves out, added up: 1 for 0, 2 for 90, 4 for 180, 8 for 270. No file: none. |
 | `monitor` | The monitor a desktop was moved to last, by SurfaceFlinger's id. |
 | `turn-monitor`, `zoom-monitor` | What `rotate` and `scale` kept on a monitor. |
 | `on-monitor` | There while the desktop is on a monitor, so the next daemon gives it back if this one is killed. |
 | `refresh` | The rate that was picked for takeovers, in Hz. No file: the fastest that Android uses. |
-| `cutout`, `button` | "Use the camera area", and where the menu's bar was put. |
+| `cutout`, `button`, `hinted` | "Use the camera area", where the menu's bar was put, and that the menu need not say any more how to go back. |
 | `rotation` | Android's own auto-rotate setting, while Zygone holds it. |
 | `zygone.jar`, `libzygone.so`, `virgl-server`, `sensors.so` | The screen process, the VirGL server, and what lets the sensor service run by itself, unpacked at each start of the daemon and removed at its end. |
 

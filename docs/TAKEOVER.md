@@ -37,7 +37,7 @@ ends the visit.
 
 - Hold Volume Down for 5 seconds, any time from the start screen on. While the screen is still black nobody
   reads the keys: press it again once the start screen shows.
-- Android in [Zygone's menu](INPUT.md#zygones-menu).
+- Back to Android, on the Android tab of [Zygone's menu](INPUT.md#zygones-menu).
 - `/data/local/zygone/bin/zygone stop`, or the desktop ends.
 
 The container named with `-n` stops, what it left in the network is emptied, and `netd` and Android start again.
@@ -51,7 +51,7 @@ dies, `zygone` brings Android back itself.
 
 Android steers the panel's refresh rate, and in a takeover it is gone. So on Android 12 and later Zygone holds one rate
 until Android is back: the fastest that Android let apps draw at, or the one you pick with Refresh rate in
-[the menu's More](INPUT.md#zygones-menu) or [`zygone refresh`](USAGE.md#refresh). Any rate the panel has can be picked,
+[Zygone's menu](INPUT.md#zygones-menu) or [`zygone refresh`](USAGE.md#refresh). Any rate the panel has can be picked,
 also one above Android's own limit. It is kept for the next takeover, and the desktop is told the new rate.
 
 ## What the container needs

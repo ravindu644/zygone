@@ -31,6 +31,7 @@
  * SurfaceFlinger does it, but to the nearest pixel. Else it is the panel as the
  * guest counts it. */
 #include "../src/include/control.h"
+#include "../src/server/draw.h"
 #include "../src/server/ring.h"
 #include "../src/server/server.h"
 
@@ -161,6 +162,10 @@ static void setting(void *data, int kind, int value) {
   }
   if (kind == CONTROL_BUTTON)
     server_menu_place(server, value);
+  if (kind == CONTROL_HINTED) {
+    printf("hinted %d\n", value);
+    fflush(stdout);
+  }
   if (kind == CONTROL_BRIGHTNESS) { /* the panel's own, which zygone sets */
     printf("brightness %d\n", value);
     fflush(stdout);
@@ -233,10 +238,42 @@ static void keyboard(struct panel *panel, const uint32_t *image, int width,
   put(panel, &overlays[0], image, width, height, x, y, density);
 }
 
-static void menu(struct panel *panel, const uint32_t *image, int width,
-                 int height, int x, int y, double density) {
-  menus += image && width;
-  put(panel, &overlays[1], image, width, height, x, y, density);
+/* The one picture there is. It has what the menu drew last, so that one that
+ * does not draw all that is different is seen. */
+static struct overlay made;
+static uint32_t has;
+static bool menu_canvas(struct panel *panel, int width, int height, bool spare,
+                        struct canvas *canvas, uint32_t *number) {
+  (void)panel;
+  if (spare)
+    return false;
+  if (made.width != width || made.height != height) {
+    free(made.image);
+    made = (struct overlay){.image = malloc((size_t)width * (size_t)height * 4),
+                            .width = width,
+                            .height = height};
+    has = 0;
+  }
+  *canvas = (struct canvas){made.image, width, height};
+  *number = has;
+  return true;
+}
+static void menu(struct panel *panel, const struct sheet *sheet) {
+  struct overlay *o = &overlays[1];
+  if (!sheet) {
+    free(made.image);
+    made = (struct overlay){0};
+  } else if (sheet->number) {
+    has = sheet->number;
+    menus++;
+  }
+  *o = made;
+  if (!sheet || sheet->hidden)
+    *o = (struct overlay){0};
+  o->density = sheet ? panel->zoom / 100.0 : 1;
+  if (posted >= 0)
+    stretch(panel, pictures[posted]);
+  lay_menu(panel);
 }
 
 static void button(struct panel *panel, const uint32_t *image, int width,
@@ -314,16 +351,19 @@ static void leave(void *data) {
 /* MONITOR: one is plugged in, and "on" is with the guest there. "Move" in the
  * menu goes there and back, hidden in between as android.c does it. */
 static bool on_monitor;
-static void opened(void *data) {
+static void opened(void *data, bool there) {
   (void)data;
+  if (!there)
+    return;
   server_monitor(server, getenv("MONITOR") != NULL, on_monitor);
+  server_takeover(server, getenv("TAKEOVER") != NULL);
 }
 static void move(void *data) {
   server_sleep(server);
   on_monitor = !on_monitor;
   puts(on_monitor ? "moved to the monitor" : "moved to the phone");
   fflush(stdout);
-  opened(data);
+  opened(data, true);
   server_show(server);
 }
 
@@ -614,6 +654,7 @@ int main(int argc, char **argv) {
       .vsync = vsync,
       .vsync_fd = timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC | TFD_NONBLOCK)};
   if (getenv("MENU")) {
+    panel.menu_canvas = menu_canvas;
     panel.menu = menu;
     panel.button = button;
     panel.pointer = pointer;
@@ -678,7 +719,7 @@ int main(int argc, char **argv) {
   if (getenv("MENU"))
     server_brightness(server, 60);
   on_monitor = getenv("MONITOR") && !strcmp(getenv("MONITOR"), "on");
-  opened(NULL);
+  opened(NULL, true);
   if (argc >= 7) {
     /* Read and write, so the server never sees the end of the fifo between two
      * writers. */

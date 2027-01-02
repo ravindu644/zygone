@@ -21,7 +21,8 @@ enum screen_type {
   SCREEN_SETTING,   /* the guest asked for one through its control pipe */
   SCREEN_LEAVE,     /* "Back to Android" in the menu */
   SCREEN_UNPLUGGED, /* the monitor the guest is shown on is gone */
-  SCREEN_MENU,      /* it opened: is a monitor plugged in? CONTROL_MONITOR */
+  SCREEN_MENU,      /* it opens, value 1: CONTROL_MONITOR is the answer; or
+                       it is gone, 0 */
   SCREEN_MOVE,      /* "Move" in the menu: to the other screen */
   SCREEN_TILT,      /* auto-rotate: the phone was turned, to value */
 };
@@ -50,9 +51,10 @@ struct screen_message {
   int32_t type;
   int32_t pid;     /* GPU */
   int32_t setting; /* SETTING: CONTROL_MOUSE, _TOUCHPAD, _TURN, _ZOOM,
-                      _BUTTON, _CUTOUT, _TURNS, _AUTO or _REFRESH, from the
-                      control pipe or the menu */
-  int32_t value;   /* SETTING: in that one's own field's range. TILT: as TURN */
+                      _BUTTON, _CUTOUT, _TURNS, _AUTO, _REFRESH or _HINTED,
+                      from the control pipe or the menu */
+  int32_t value;   /* SETTING: in that one's own field's range. TILT: as TURN.
+                      MENU: 1 or 0 */
 };
 
 enum control_type {
@@ -74,7 +76,8 @@ enum control_type {
   CONTROL_CUTOUT,   /* the picture goes under the camera too, or not */
   CONTROL_CLIENT,   /* with a client's connection, which the root side let in */
   CONTROL_EMPTY,    /* how long the panel stays the guest's with no window */
-  CONTROL_MONITOR,  /* whether one is plugged in, for the menu */
+  CONTROL_MONITOR,  /* whether one is plugged in and whether this is a takeover,
+                       for the menu */
   CONTROL_BRIGHTNESS, /* never sent: a setting the screen process makes
                          itself, in percent */
   CONTROL_TURNS,      /* which orientations the menu's arrows leave out */
@@ -82,6 +85,7 @@ enum control_type {
   CONTROL_POWER,      /* the power key, with Android's UI up: the phone goes to
                          sleep, or wakes */
   CONTROL_REFRESH,    /* the rate a takeover holds the panel at */
+  CONTROL_HINTED,     /* the menu need not say any more how to go back */
 };
 
 /* A real touchpad: where its axes begin and how long they are, in its own
@@ -126,6 +130,8 @@ struct control_message {
   int32_t follow;   /* AUTO: 1 or 0 */
   int32_t refresh;  /* REFRESH, SHOW, WAKE: the one that was picked, in Hz, or 0
                      */
+  int32_t takeover; /* MONITOR: 1 when Android's UI is gone, or 0 */
+  int32_t hinted;   /* HINTED: 1 or 0 */
   int32_t
       button; /* BUTTON: how far down, 0 to 999, and 1000 more on the right */
 };

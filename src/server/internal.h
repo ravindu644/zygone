@@ -4,6 +4,7 @@
 #define ZG_SERVER_INTERNAL_H
 
 #include "draw.h"
+#include "menu.h"
 #include "server.h"
 
 #include <wayland-server-core.h>
@@ -162,6 +163,50 @@ struct osk {
   struct canvas frame; /* where the held keys are drawn over it */
 };
 
+/* Zygone's menu, menu.c's. */
+struct menu_state {
+  bool open;
+  bool ready;              /* a finger is on the handle: made, not shown */
+  int tab;                 /* enum menu_tab */
+  int alone;               /* the setting that stays over the desktop */
+  bool left, placed;       /* the handle's side, and whether it was put */
+  int place;               /* how far down it is, of 1000 */
+  bool idle;               /* faded, untouched for a while */
+  bool touched;            /* a finger is on it */
+  bool handle;             /* the finger went down on the handle */
+  int phase;               /* what it does there, menu.c's enum */
+  struct menu_item down;   /* or this is what it went down on */
+  double press_x, press_y; /* where the finger went down */
+  double last_x, last_y;   /* where it is now */
+  double grab_x, grab_y;   /* the handle's middle less the finger, held */
+  /* The menu as the panel has it, its size and what it shows, and for each row
+   * the number of the sheet that it changed for last. */
+  int width, height;
+  uint32_t number, *drawn;
+  int drawn_before; /* the tabs whose letters are kept, see draw_ahead() */
+  struct menu_item items[MENU_ITEMS];
+  int count;
+  bool given, hidden, opaque; /* as the sheet was */
+  int turn, top;
+  int look[5]; /* what the handle's picture shows, draw_handle()'s */
+  /* A bit for each setting: a tap changed it and act() asks for it, and what
+   * was asked is shown until zygone's answer is the same, or too late. */
+  uint32_t asking, waits;
+  int asked[MENU_SETTINGS];
+  const char *note; /* what just happened, for a moment, or NULL */
+  bool moving;      /* to the other screen */
+  bool takeover;    /* Android's UI is gone, and the way back starts it */
+  bool hinted;      /* the way back from a setting was found once */
+  int brightness;   /* the panel's, in percent: 0 for not known */
+  int barred;       /* the turns the arrows leave out, a bit each */
+  bool follow;      /* auto-rotate is on */
+  int rates[RATES_MOST], rate_count; /* see server_rates() */
+  bool plugged, on; /* a monitor is there, and the guest is on it */
+  int pointer;      /* how wide menu_pointer()'s picture is, 0 while hidden */
+  struct wl_event_source *idle_timer, *hold_timer, *note_timer, *wait_timer,
+      *spare_timer;
+};
+
 struct server {
   struct wl_display *display;
   struct wl_event_loop *loop;
@@ -204,38 +249,7 @@ struct server {
   struct wl_list gestures[GESTURES]; /* resources, of each kind */
   enum gesture gesture;              /* the last that began */
   const struct pad *gesturing;       /* the touchpad it is on, or NULL */
-  struct {
-    bool open;               /* the card, else only the handle shows */
-    int tab;                 /* enum menu_tab, the card's */
-    bool left, placed;       /* the handle's side, and whether it was put */
-    int place;               /* how far down it is, of 1000 */
-    bool idle;               /* faded, untouched for a while */
-    int target;              /* what the finger went down on */
-    int phase;               /* of a finger on the handle, menu.c's enum */
-    double press_x, press_y; /* where the finger went down */
-    double last_x, last_y;   /* where it is now */
-    double grab_x, grab_y;   /* the handle's middle less the finger, held */
-    double scroll, scroll0;  /* More's list, in u: now, and when it went down */
-    bool scroll_queued;      /* scrolled() is on its way */
-    /* More as last drawn whole, less the list's window onto list: a scroll
-     * step or a pressed row only lays them out again, in frame. */
-    struct canvas card, list, frame;
-    struct more {   /* what they show */
-      int tab, row; /* the targets pressed: on the card, and in the list */
-      bool osk, camera, under, follow;
-      int brightness, barred, rate_count, hz;
-      bool plugged, on;
-    } more;
-    int action, action_tab; /* what act() does, and on which tab */
-    int actions;            /* how many of it wait */
-    int brightness;         /* the panel's, in percent: 0 for not known */
-    int barred;             /* the turns the arrows leave out, a bit each */
-    bool follow;            /* auto-rotate is on */
-    int rates[RATES_MOST], rate_count; /* see server_rates() */
-    bool plugged, on; /* a monitor is there, and the guest is on it */
-    int pointer;      /* how wide menu_pointer()'s picture is, 0 while hidden */
-    struct wl_event_source *idle_timer, *hold_timer;
-  } menu;
+  struct menu_state menu;
   struct keyboard keyboard;
   struct osk osk;
   struct wl_list data_devices;   /* wl_data_device resources */
@@ -545,7 +559,7 @@ bool menu_wants(struct server *server, double x, double y);
 bool menu_at(const struct server *server, double x, double y);
 /* A finger that the menu took moved, or lifted when down is false. */
 void menu_finger(struct server *server, bool down, double x, double y);
-/* Whether the card is there: the guest's cursor is not seen under it. */
+/* Whether it is there: the guest's cursor is not seen under it. */
 bool menu_covers(const struct server *server, double x, double y);
 /* The mouse is where the guest's cursor is not seen: ours is, or not. */
 void menu_pointer(struct server *server, bool on);

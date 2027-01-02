@@ -158,10 +158,11 @@ seeds = {
     + step("PEN", 0) + step("LATER", 13) + TAP + step("PLUG", 2),
     "menu": world(7, panel=22) + START + finger(0, DOWN, 252, 170)
     + finger(0, UP, 252, 170) + b"".join(
-        finger(0, DOWN, x, 146) + finger(0, UP, x, 146)
-        + finger(0, DOWN, 50, 172) + finger(0, UP, 50, 172)
-        + finger(0, DOWN, 210, 172) + finger(0, UP, 210, 172)
-        for x in (50, 90, 130, 170, 215))
+        finger(0, DOWN, x, 239) + finger(0, UP, x, 239) + b"".join(
+            finger(0, DOWN, side, y) + finger(0, UP, side, y)
+            for y in (48, 66, 82, 100) for side in (33, 110, 222))
+        + finger(0, DOWN, 128, 190) + finger(0, UP, 128, 190)
+        for x in (80, 127, 175, 222, 33))
     + finger(0, DOWN, 100, 185) + finger(0, MOVE, 100, 150)
     + finger(0, UP, 100, 150),
     "handle": world(7, panel=16) + START + finger(0, DOWN, 252, 170) + step("LATER", 12)

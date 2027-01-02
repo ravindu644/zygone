@@ -9,43 +9,52 @@ mode](#the-touchscreen-as-a-touchpad).
 
 ## Zygone's menu
 
-A thin bar sits on the screen's right edge. Tap it or swipe in from it, for a card with a tab per setting. A
-plugged-in mouse or touchpad clicks both, with a cursor of Zygone's own over the card. The mouse that the touchscreen
+A thin bar sits on the screen's right edge. Tap it or swipe in from it, and the menu is there, over the whole screen. A
+plugged-in mouse or touchpad clicks both, with a cursor of Zygone's own over the menu. The mouse that the touchscreen
 moves in [touchpad mode](#the-touchscreen-as-a-touchpad) passes behind them, and so does a pen's: a tap opens them.
 
-| Tab | Does |
+| Tab | Has |
 |---|---|
-| Rotate | Turns the picture a quarter either way, or to the next [orientation](USAGE.md#orientations) that is on |
-| Zoom | Shows it 25 percent smaller or larger, from 50 to 300 |
-| Touch | Touchscreen or touchpad |
-| Speed | The [mouse's speed](#the-mouses-speed), a fifth slower or a quarter faster |
-| More | Android, Monitor, Keyboard, Use the camera area, Auto-rotate, Orientation, Refresh rate, Brightness |
+| Screen | Move to monitor, Zoom, Brightness, Refresh rate, Use the camera area |
+| Rotation | Rotate, Auto-rotate, Allowed directions |
+| Input | Keyboard, Touch, [Mouse speed](#the-mouses-speed) |
+| Android | Back to Android |
+| More | About: Zygone's version |
 
-- **Android** goes back to Android, as Volume Down held for 5 seconds does. Zygone's
-  [companion app](INSTALL.md#the-app) brings the desktop back.
-- **Monitor** moves the desktop to one that is plugged in, as [`zygone show monitor`](USAGE.md#show) does. The row is
-  there only while one is, and on the monitor it is **Phone**, the way back.
-- **Keyboard** shows or hides [Zygone's own keyboard](#zygones-keyboard).
-- **Use the camera area** gives the desktop the strip beside the camera too. Off by default.
-- **Auto-rotate** turns the picture with the phone. Off by default, and turning it by hand switches it off. See
-  [auto-rotate](USAGE.md#auto-rotate).
-- **Orientation** has the four that the Rotate tab's arrows and auto-rotate go through. Tap one to leave it out, or
-  back in. The last one stays on. The desktop on a monitor goes to all four and does not turn with the phone, so
-  these two rows are not there.
+Where there is a bar between − and +, tap it anywhere to go right to that value.
+
+**Zoom, brightness, rotation and the camera area are seen on the desktop.** So when one of them changes, the rest of the
+menu steps aside and only its own row stays, over your desktop. Keep tapping until it looks right, then tap the desktop to
+go back to the menu, or ✕ to close it. Tap such a setting's name for the same look without changing anything.
+
+- **Move to monitor** sends the desktop to one that is plugged in, as [`zygone show monitor`](USAGE.md#show) does. It is
+  there only while one is, and on the monitor it is **Move to phone**.
+- **Zoom** shows the desktop smaller or larger, from 50 to 300 percent.
+- **Brightness** of the panel, on Android's own scale. During a takeover it lasts until Android comes back.
 - **Refresh rate** steps through the rates the panel has. Only in a [takeover](TAKEOVER.md#the-refresh-rate), on
   Android 12 and later, and not on a panel with one rate.
-- **Brightness** of the panel, on Android's own scale. During a takeover it lasts until Android comes back.
+- **Use the camera area** gives the desktop the strip beside the camera too. Off by default, and not there on a phone
+  without one.
+- **Rotate** turns the picture a quarter either way, or to the next direction that is allowed.
+- **Auto-rotate** turns the picture with the phone. Off by default, and turning it by hand switches it off. See
+  [auto-rotate](USAGE.md#auto-rotate).
+- **Allowed directions** are the four that Rotate and auto-rotate go through. Tap one to leave it out, or back in. The
+  last one stays. See [`orientations`](USAGE.md#orientations).
+- **Keyboard** shows or hides [Zygone's own keyboard](#zygones-keyboard).
+- **Touch** makes the touchscreen a [touchpad](#the-touchscreen-as-a-touchpad), or a touchscreen again.
+- **Back to Android** does what Volume Down held for 5 seconds does. Zygone's
+  [companion app](INSTALL.md#the-app) brings the desktop back. In a takeover it ends that.
 
-Tap beside the card to close it. Hold the bar for half a second to drag it along the edge or to the other edge.
-Choices are kept. The bar and card never pass touches to the desktop, so they work even when a desktop has
-turned or scaled itself wrong. A touch that starts in the bar's 6 mm strip is the menu's.
+A tap beside everything goes one step back, and ✕ closes the menu. Hold the bar for half a second to drag it along the
+edge or to the other edge. Choices are kept. The bar and the menu never pass touches to the desktop, so they work even
+when a desktop has turned or scaled itself wrong. A touch that starts in the bar's 6 mm strip is the menu's.
 
 The same settings have commands, and lines a guest can write into Zygone's control pipe: see the
 [command line reference](USAGE.md#from-inside-the-guest).
 
 ## Zygone's keyboard
 
-For a guest with no keyboard of its own. Menu, More, Keyboard. The desktop is made shorter to stay above it.
+For a guest with no keyboard of its own. Menu, Input, Keyboard, Docked. The desktop is made shorter to stay above it.
 
 - The top strip is on every page: Esc, Tab, Ctrl, Alt, `|`, `-` and the arrows in vim's h j k l order.
 - `?123` has digits and shell symbols, `1/2` the rest, `ABC` the letters. Fn has F1 to F12, Super, Insert,
@@ -58,7 +67,7 @@ Keys go through the US layout. It starts hidden on each visit.
 
 ## The touchscreen as a touchpad
 
-Menu, Touch, Touchpad. Or tap with four fingers: that toggles for this visit only. An on-screen keyboard
+Menu, Input, Touchpad. Or tap with four fingers: that toggles for this visit only. An on-screen keyboard
 wants plain touch.
 
 The gestures are those of a Linux laptop, with libinput's defaults, but a page follows the fingers that scroll it:
@@ -108,7 +117,7 @@ While the pen is at the glass, fingers and the hand that holds it do nothing.
 
 ## The mouse's speed
 
-Menu, Speed, then − or +: a step slower or faster, from 10 to 1000 percent, 150 by default. It sets a
+Menu, Input, Mouse speed: from 25 to 1000 percent, 150 by default, and down to 10 with [`zygone mouse`](USAGE.md#mouse). It sets a
 plugged-in mouse and one finger on a touchpad of either kind. A desktop's own mouse setting does nothing: it only hears
 where the pointer is.
 
@@ -122,7 +131,8 @@ desktop can set its own on top. A mouse whose worn button counts one click as tw
 With the desktop [on a monitor](USAGE.md#show) the touchscreen and the volume keys stay Android's, and the desktop
 gets what is plugged in: a mouse, a keyboard, through a hub if the phone has one port. Bluetooth ones too: Zygone
 takes every mouse and keyboard that Linux shows it, so Android has none of them until the desktop is hidden. [Zygone's
-menu](#zygones-menu) leaves out what is the phone's there: Touch, the camera area and Brightness. With no keyboard to
+menu](#zygones-menu) leaves out what is the phone's there: Brightness, Refresh rate, the camera area, Auto-rotate,
+Allowed directions and Touch. With no keyboard to
 plug in, a mouse types on Zygone's. Volume Down held for 5 seconds hides the desktop there too.
 
 ## The phone's own keys
